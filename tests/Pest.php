@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\FreshInstance;
 use Tests\TestCase;
 
 /*
@@ -16,6 +18,13 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(function () {
+        // Until Setup is complete every page redirects to it, so feature tests start
+        // on an Instance that already has an Owner. Tests using FreshInstance opt out.
+        if (! in_array(FreshInstance::class, class_uses_recursive($this), true)) {
+            Member::factory()->owner()->create();
+        }
+    })
     ->in('Feature');
 
 /*
@@ -29,10 +38,6 @@ pest()->extend(TestCase::class)
 |
 */
 
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
 /*
 |--------------------------------------------------------------------------
 | Functions
@@ -44,7 +49,16 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * The Owner that the default feature test setup creates.
+ */
+function owner(): Member
 {
-    // ..
+    $owner = Member::owner();
+
+    if ($owner === null) {
+        throw new LogicException('This test runs on a fresh Instance, which has no Owner.');
+    }
+
+    return $owner;
 }

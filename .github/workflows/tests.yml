@@ -83,6 +83,39 @@ jobs:
           docker compose exec -T app cat storage/app/smoke-marker.txt | grep -x before
           curl -fsSk -H 'Accept: application/json' https://localhost/up
 
+      - name: Complete Setup over HTTP
+        run: |
+          set -eu
+          BASE="http://localhost:${HTTP_PORT:-8080}"
+          JAR="$(mktemp)"
+          PASSWORD="Smoke-$(date +%s)-Test!"
+
+          # A fresh Instance sends every page to Setup.
+          test "$(curl -sS -o /dev/null -w '%{redirect_url}' "$BASE/")" = "$BASE/setup"
+
+          # Fetch the Setup page for the session and XSRF cookies.
+          curl -fsS -c "$JAR" -b "$JAR" -o /dev/null "$BASE/setup"
+          XSRF="$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$JAR" | python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read().strip()))')"
+
+          # Completing Setup logs the Owner in and sends them to the Admin Panel.
+          RESULT="$(curl -sS -c "$JAR" -b "$JAR" -o /dev/null -w '%{http_code} %{redirect_url}' \
+            -H "X-XSRF-TOKEN: $XSRF" \
+            --data-urlencode 'instance_name=Smoke Test Instance' \
+            --data-urlencode 'email=owner@example.com' \
+            --data-urlencode 'username=owner' \
+            --data-urlencode 'display_name=Smoke Owner' \
+            --data-urlencode "password=$PASSWORD" \
+            --data-urlencode "password_confirmation=$PASSWORD" \
+            "$BASE/setup")"
+          echo "POST /setup: $RESULT"
+          test "$RESULT" = "302 $BASE/admin"
+
+          ADMIN="$(curl -fsS -b "$JAR" "$BASE/admin")"
+          echo "$ADMIN" | grep -q "Smoke Test Instance"
+
+          # Setup is locked for good.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/setup")" = "404"
+
       - name: Show logs
         if: failure()
         run: docker compose --profile https logs

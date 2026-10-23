@@ -13,11 +13,11 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import UserInfo from '@/components/UserInfo.vue';
-import UserMenuContent from '@/components/UserMenuContent.vue';
+import MemberInfo from '@/components/MemberInfo.vue';
+import MemberMenuContent from '@/components/MemberMenuContent.vue';
 
 const page = usePage();
-const user = computed(() => page.props.auth.user);
+const member = computed(() => page.props.auth.member);
 const { isMobile, state } = useSidebar();
 </script>
 
@@ -31,7 +31,7 @@ const { isMobile, state } = useSidebar();
                         class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                         data-test="sidebar-menu-button"
                     >
-                        <UserInfo :user="user" />
+                        <MemberInfo :member="member" />
                         <ChevronsUpDown class="ml-auto size-4" />
                     </SidebarMenuButton>
                 </DropdownMenuTrigger>
@@ -47,7 +47,7 @@ const { isMobile, state } = useSidebar();
                     align="end"
                     :side-offset="4"
                 >
-                    <UserMenuContent :user="user" />
+                    <MemberMenuContent :member="member" />
                 </DropdownMenuContent>
             </DropdownMenu>
         </SidebarMenuItem>

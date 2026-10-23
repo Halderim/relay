@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Models\Member;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -16,9 +16,9 @@ test('security page is displayed', function () {
         'confirmPassword' => true,
     ]);
 
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
-    $this->actingAs($user)
+    $this->actingAs($member)
         ->withSession(['auth.password_confirmed_at' => time()])
         ->get(route('security.edit'))
         ->assertInertia(fn (Assert $page) => $page
@@ -33,14 +33,14 @@ test('security page is displayed', function () {
 test('security page requires password confirmation when enabled', function () {
     $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     Features::twoFactorAuthentication([
         'confirm' => true,
         'confirmPassword' => true,
     ]);
 
-    $response = $this->actingAs($user)
+    $response = $this->actingAs($member)
         ->get(route('security.edit'));
 
     $response->assertRedirect(route('password.confirm'));
@@ -51,9 +51,9 @@ test('security page renders without two factor when feature is disabled', functi
 
     config(['fortify.features' => []]);
 
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
-    $this->actingAs($user)
+    $this->actingAs($member)
         ->withSession(['auth.password_confirmed_at' => time()])
         ->get(route('security.edit'))
         ->assertOk()
@@ -68,10 +68,10 @@ test('security page renders without two factor when feature is disabled', functi
 });
 
 test('password can be updated', function () {
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->from(route('security.edit'))
         ->put(route('user-password.update'), [
             'current_password' => 'password',
@@ -83,14 +83,14 @@ test('password can be updated', function () {
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('security.edit'));
 
-    expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
+    expect(Hash::check('new-password', $member->refresh()->password))->toBeTrue();
 });
 
 test('correct password must be provided to update password', function () {
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->from(route('security.edit'))
         ->put(route('user-password.update'), [
             'current_password' => 'wrong-password',

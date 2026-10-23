@@ -2,13 +2,18 @@
 
 namespace App\Http\Requests\Settings;
 
-use App\Concerns\ProfileValidationRules;
+use App\Concerns\MemberValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ProfileUpdateRequest extends FormRequest
 {
-    use ProfileValidationRules;
+    use MemberValidationRules;
+
+    protected function prepareForValidation(): void
+    {
+        $this->lowercaseUsername($this);
+    }
 
     /**
      * Get the validation rules that apply to the request.

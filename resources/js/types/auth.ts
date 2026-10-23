@@ -1,6 +1,7 @@
-export type User = {
+export type Member = {
     id: number;
-    name: string;
+    username: string;
+    display_name: string;
     email: string;
     avatar?: string;
     email_verified_at: string | null;
@@ -11,7 +12,7 @@ export type User = {
 };
 
 export type Auth = {
-    user: User;
+    member: Member;
 };
 
 export type Passkey = {
