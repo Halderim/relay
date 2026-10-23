@@ -1,0 +1,141 @@
+name: chat
+
+x-app: &app
+    image: ${CHAT_IMAGE:-chat:local}
+    build: .
+    restart: unless-stopped
+    volumes:
+        - config:/config:ro
+        - storage:/var/www/html/storage/app
+
+x-after-migrate: &after-migrate
+    migrate:
+        condition: service_completed_successfully
+    redis:
+        condition: service_healthy
+
+services:
+    init:
+        <<: *app
+        command: ['chat-init']
+        restart: 'no'
+        environment:
+            APP_URL: ${APP_URL:-http://localhost:8080}
+        volumes:
+            - config:/config
+
+    migrate:
+        <<: *app
+        command: ['php', 'artisan', 'migrate', '--force']
+        user: www-data
+        restart: 'no'
+        depends_on:
+            init:
+                condition: service_completed_successfully
+            mariadb:
+                condition: service_healthy
+
+    app:
+        <<: *app
+        depends_on: *after-migrate
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    '-r',
+                    "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    reverb:
+        <<: *app
+        command: ['php', 'artisan', 'reverb:start']
+        user: www-data
+        depends_on: *after-migrate
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    '-r',
+                    "exit(@fsockopen('127.0.0.1', 8080) ? 0 : 1);",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    queue:
+        <<: *app
+        command: ['php', 'artisan', 'queue:work', '--tries=3']
+        user: www-data
+        depends_on: *after-migrate
+
+    scheduler:
+        <<: *app
+        command: ['php', 'artisan', 'schedule:work']
+        user: www-data
+        depends_on: *after-migrate
+
+    nginx:
+        <<: *app
+        command: ['nginx', '-g', 'daemon off;']
+        ports:
+            - '${HTTP_PORT:-8080}:80'
+        depends_on:
+            app:
+                condition: service_healthy
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'curl',
+                    '-fsS',
+                    '-H',
+                    'Accept: application/json',
+                    'http://localhost/up',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    mariadb:
+        image: mariadb:11.8
+        restart: unless-stopped
+        environment:
+            MARIADB_DATABASE: chat
+            MARIADB_USER: chat
+            MARIADB_PASSWORD_FILE: /config/db_password
+            MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        volumes:
+            - config:/config:ro
+            - mariadb:/var/lib/mysql
+        depends_on:
+            init:
+                condition: service_completed_successfully
+        healthcheck:
+            test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+            interval: 10s
+            timeout: 5s
+            retries: 10
+            start_period: 30s
+
+    redis:
+        image: redis:8-alpine
+        restart: unless-stopped
+        command: ['redis-server', '--appendonly', 'yes']
+        volumes:
+            - redis:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    config:
+    storage:
+    mariadb:
+    redis:

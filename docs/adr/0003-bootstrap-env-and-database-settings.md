@@ -1,0 +1,3 @@
+# Bootstrap `.env` only; every Setting lives in the database
+
+The goal is that an Instance is configured entirely through the Admin Panel, but the application needs some values before it can reach its database. So configuration is split in two: a single `.env`, generated once during setup and never hand-edited, holds only bootstrap values (database and Redis connection, `APP_KEY`, `APP_URL`, Reverb keys); everything behavioural (instance name, Join Policy, upload limits, SMTP, attachment storage, branding) is a Setting stored in the database and edited in the Admin Panel. Laravel config that depends on a Setting (e.g. mail, filesystem disks) is overridden at runtime from the database rather than read from `config/*.php` or `.env`.
