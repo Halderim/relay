@@ -55,11 +55,33 @@ jobs:
       - name: Build image
         run: docker compose build
 
-      - name: Start stack
-        run: docker compose up -d --wait --wait-timeout 300
+      - name: Start stack with the HTTPS profile
+        run: docker compose --profile https up -d --wait --wait-timeout 300
 
       - name: Check health endpoint through nginx
-        run: curl -fsS -H 'Accept: application/json' http://localhost:8080/up
+        run: |
+          curl -fsS -H 'Accept: application/json' http://localhost:8080/up
+
+      # CHAT_DOMAIN defaults to localhost, for which Caddy issues a certificate from its internal CA.
+      - name: Check HTTPS through Caddy
+        run: |
+          curl -fsSk -H 'Accept: application/json' https://localhost/up
+          curl -sSk -o /dev/null -w '%{redirect_url}\n' https://localhost/dashboard | grep '^https://'
+
+      - name: Back up, damage and restore
+        run: |
+          sql() { docker compose exec -T mariadb sh -c 'MYSQL_PWD=$(cat /config/db_password) mariadb -uchat chat -N' <<< "$1"; }
+          sql "CREATE TABLE smoke_marker (v VARCHAR(20)); INSERT INTO smoke_marker VALUES ('before')"
+          docker compose exec -T app sh -c 'echo before > storage/app/smoke-marker.txt'
+          docker compose run --rm backup smoke
+          sql "UPDATE smoke_marker SET v = 'after'"
+          docker compose exec -T app rm storage/app/smoke-marker.txt
+          docker compose stop app reverb queue scheduler nginx caddy
+          docker compose run --rm restore smoke
+          docker compose --profile https up -d --wait --wait-timeout 300
+          sql "SELECT v FROM smoke_marker" | grep -x before
+          docker compose exec -T app cat storage/app/smoke-marker.txt | grep -x before
+          curl -fsSk -H 'Accept: application/json' https://localhost/up
 
       - name: Complete Setup over HTTP
         run: |
@@ -96,8 +118,8 @@ jobs:
 
       - name: Show logs
         if: failure()
-        run: docker compose logs
+        run: docker compose --profile https logs
 
       - name: Stop stack
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile https --profile tools down -v
