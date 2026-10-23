@@ -46,6 +46,13 @@ test('completing Setup logs the Owner in and takes them to the Admin Panel', fun
     $this->get('/admin')->assertOk()->assertSee('Gaming Clan');
 });
 
+test('completing Setup from the chat client leaves it with a full page load into the Admin Panel', function () {
+    $this->withHeaders(['X-Inertia' => 'true'])
+        ->post(route('setup.store'), setupInput())
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', url('/admin'));
+});
+
 test('completing Setup names the Instance and creates the Owner', function () {
     $this->post(route('setup.store'), setupInput());
 
