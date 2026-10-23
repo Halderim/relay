@@ -1,24 +1,25 @@
 <?php
 
-use App\Models\User;
+use App\Models\Member;
 
 test('profile page is displayed', function () {
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->get(route('profile.edit'));
 
     $response->assertOk();
 });
 
 test('profile information can be updated', function () {
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->patch(route('profile.update'), [
-            'name' => 'Test User',
+            'username' => 'New_Name',
+            'display_name' => 'Test Member',
             'email' => 'test@example.com',
         ]);
 
@@ -26,35 +27,37 @@ test('profile information can be updated', function () {
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('profile.edit'));
 
-    $user->refresh();
+    $member->refresh();
 
-    expect($user->name)->toBe('Test User');
-    expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
+    expect($member->username)->toBe('new_name');
+    expect($member->display_name)->toBe('Test Member');
+    expect($member->email)->toBe('test@example.com');
+    expect($member->email_verified_at)->toBeNull();
 });
 
 test('email verification status is unchanged when the email address is unchanged', function () {
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->patch(route('profile.update'), [
-            'name' => 'Test User',
-            'email' => $user->email,
+            'username' => $member->username,
+            'display_name' => 'Test Member',
+            'email' => $member->email,
         ]);
 
     $response
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('profile.edit'));
 
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
+    expect($member->refresh()->email_verified_at)->not->toBeNull();
 });
 
-test('user can delete their account', function () {
-    $user = User::factory()->create();
+test('member can delete their account', function () {
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->delete(route('profile.destroy'), [
             'password' => 'password',
         ]);
@@ -64,14 +67,14 @@ test('user can delete their account', function () {
         ->assertRedirect(route('home'));
 
     $this->assertGuest();
-    expect($user->fresh())->toBeNull();
+    expect($member->fresh())->toBeNull();
 });
 
 test('correct password must be provided to delete account', function () {
-    $user = User::factory()->create();
+    $member = Member::factory()->create();
 
     $response = $this
-        ->actingAs($user)
+        ->actingAs($member)
         ->from(route('profile.edit'))
         ->delete(route('profile.destroy'), [
             'password' => 'wrong-password',
@@ -81,5 +84,18 @@ test('correct password must be provided to delete account', function () {
         ->assertSessionHasErrors('password')
         ->assertRedirect(route('profile.edit'));
 
-    expect($user->fresh())->not->toBeNull();
+    expect($member->fresh())->not->toBeNull();
+});
+
+test('usernames must be unique', function () {
+    $taken = Member::factory()->create(['username' => 'taken']);
+    $member = Member::factory()->create();
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), [
+            'username' => 'TAKEN',
+            'display_name' => 'Test Member',
+            'email' => $member->email,
+        ])
+        ->assertSessionHasErrors('username');
 });

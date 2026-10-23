@@ -1,4 +1,5 @@
 import type { Directive } from 'vue';
+import type { Translations } from '@/composables/useTranslations';
 import type { Auth } from '@/types/auth';
 
 // Extend ImportMeta interface for Vite...
@@ -19,6 +20,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            translations: Translations;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

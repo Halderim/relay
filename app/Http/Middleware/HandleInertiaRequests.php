@@ -2,7 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Settings\Setting;
+use App\Settings\Settings;
+use App\Translations\ClientTranslations;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -37,10 +41,13 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => app(Settings::class)->string(Setting::InstanceName),
             'auth' => [
-                'user' => $request->user(),
+                'member' => $request->user(),
             ],
+            // Sent once per locale; the client keeps it across visits (see useTranslations).
+            'translations' => Inertia::once(fn () => app(ClientTranslations::class)->forLocale(app()->getLocale()))
+                ->as('translations.'.app()->getLocale()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Models\Member;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
@@ -10,11 +10,11 @@ test('login screen can be rendered', function () {
     $response->assertOk();
 });
 
-test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+test('members can authenticate using the login screen', function () {
+    $member = Member::factory()->create();
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'email' => $member->email,
         'password' => 'password',
     ]);
 
@@ -22,7 +22,7 @@ test('users can authenticate using the login screen', function () {
     $response->assertRedirect(route('dashboard', absolute: false));
 });
 
-test('users with two factor enabled are redirected to two factor challenge', function () {
+test('members with two factor enabled are redirected to two factor challenge', function () {
     $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
     Features::twoFactorAuthentication([
@@ -30,46 +30,46 @@ test('users with two factor enabled are redirected to two factor challenge', fun
         'confirmPassword' => true,
     ]);
 
-    $user = User::factory()->withTwoFactor()->create();
+    $member = Member::factory()->withTwoFactor()->create();
 
     $response = $this->post(route('login'), [
-        'email' => $user->email,
+        'email' => $member->email,
         'password' => 'password',
     ]);
 
     $response->assertRedirect(route('two-factor.login'));
-    $response->assertSessionHas('login.id', $user->id);
+    $response->assertSessionHas('login.id', $member->id);
     $this->assertGuest();
 });
 
-test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
+test('members can not authenticate with invalid password', function () {
+    $member = Member::factory()->create();
 
     $this->post(route('login.store'), [
-        'email' => $user->email,
+        'email' => $member->email,
         'password' => 'wrong-password',
     ]);
 
     $this->assertGuest();
 });
 
-test('users can logout', function () {
-    $user = User::factory()->create();
+test('members can logout', function () {
+    $member = Member::factory()->create();
 
-    $response = $this->actingAs($user)->post(route('logout'));
+    $response = $this->actingAs($member)->post(route('logout'));
 
     $response->assertRedirect(route('home'));
 
     $this->assertGuest();
 });
 
-test('users are rate limited', function () {
-    $user = User::factory()->create();
+test('members are rate limited', function () {
+    $member = Member::factory()->create();
 
-    RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+    RateLimiter::increment(md5('login'.implode('|', [$member->email, '127.0.0.1'])), amount: 5);
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'email' => $member->email,
         'password' => 'wrong-password',
     ]);
 

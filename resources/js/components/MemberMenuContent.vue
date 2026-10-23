@@ -7,13 +7,13 @@ import {
     DropdownMenuLabel,
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import UserInfo from '@/components/UserInfo.vue';
+import MemberInfo from '@/components/MemberInfo.vue';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
-import type { User } from '@/types';
+import type { Member } from '@/types';
 
 type Props = {
-    user: User;
+    member: Member;
 };
 
 const handleLogout = () => {
@@ -26,7 +26,7 @@ defineProps<Props>();
 <template>
     <DropdownMenuLabel class="p-0 font-normal">
         <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-            <UserInfo :user="user" :show-email="true" />
+            <MemberInfo :member="member" :show-email="true" />
         </div>
     </DropdownMenuLabel>
     <DropdownMenuSeparator />

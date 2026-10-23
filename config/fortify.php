@@ -28,7 +28,7 @@ return [
     |
     */
 
-    'passwords' => 'users',
+    'passwords' => 'members',
 
     /*
     |--------------------------------------------------------------------------
@@ -161,7 +161,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // No public registration: Setup creates the Owner, and Join Policies (ticket 08) admit everyone else.
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([
