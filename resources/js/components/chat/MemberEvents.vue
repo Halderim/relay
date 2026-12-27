@@ -1,21 +1,26 @@
 <script setup lang="ts">
 import { router, useHttp, usePage } from '@inertiajs/vue3';
-import { useEcho } from '@laravel/echo-vue';
+import { echo, useEcho } from '@laravel/echo-vue';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { useBlocked } from '@/composables/useBlocked';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
-import { conversationKey, conversationRoutes } from '@/lib/conversation';
+import {
+    broadcastName,
+    conversationKey,
+    conversationRoutes,
+} from '@/lib/conversation';
 import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import { notify } from '@/lib/notifications';
+import { dashboard } from '@/routes';
 
 /**
  * Listens on the Member's own broadcast channel: new Messages elsewhere mark
  * Channels and Direct Conversations unread, Mentions and Direct Messages show
  * a browser notification, reading in another tab clears the marker here too,
- * and being added to a Direct Conversation lists it in the sidebar. Mounted
- * once, in the sidebar.
+ * being added to a Direct Conversation lists it in the sidebar, and losing view
+ * of a conversation stops its live delivery at once. Mounted once, in the sidebar.
  */
 const page = usePage();
 const { t } = useTranslations();
@@ -40,6 +45,25 @@ function isWatched(ref: ConversationRef): boolean {
     return (
         current !== null && conversationKey(current) === conversationKey(ref)
     );
+}
+
+/** The conversation the page shows, its settings included, visible or not. */
+function openKey(): string | null {
+    if (['channels/Show', 'direct/Show'].includes(page.component)) {
+        const ref = page.props.conversation as ConversationRef | undefined;
+
+        return ref === undefined ? null : conversationKey(ref);
+    }
+
+    if (page.component === 'channels/Settings') {
+        const settings = page.props.channel as { id: number } | undefined;
+
+        return settings === undefined
+            ? null
+            : conversationKey({ type: 'channel', id: settings.id });
+    }
+
+    return null;
 }
 
 /** The newest Message that arrived for a Conversation while it wasn't watched. */
@@ -152,6 +176,31 @@ if (page.props.reverb) {
             router.reload({ only: ['dataExport'] });
         }
     });
+
+    // What this Member can see changed. Reverb can't unsubscribe from the
+    // server, so the tab leaves the lost conversations' channels itself and
+    // moves away from one that is open; the sidebar shows what is left.
+    useEcho<{ lost: ConversationRef[] }>(
+        channel,
+        '.access.changed',
+        ({ lost }) => {
+            const lostKeys = lost.map((ref) => {
+                echo().leave(broadcastName(ref));
+                pending.delete(conversationKey(ref));
+                unread.clear(ref);
+
+                return conversationKey(ref);
+            });
+
+            if (lostKeys.includes(openKey() ?? '')) {
+                router.visit(dashboard(), { replace: true });
+
+                return;
+            }
+
+            router.reload({ only: ['sidebar'] });
+        },
+    );
 
     // Someone started a Direct Conversation with this Member or added them.
     useEcho(channel, '.direct.joined', () =>

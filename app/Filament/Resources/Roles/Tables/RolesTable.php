@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Roles\Tables;
 
+use App\Access\AccessChanges;
 use App\Access\Permission;
 use App\Models\Role;
 use Filament\Actions\DeleteAction;
@@ -37,6 +38,8 @@ class RolesTable
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()
+                    // Members who lose view of a Channel with the Role leave it at once.
+                    ->using(fn (Role $record, AccessChanges $access): bool => $access->around(fn (): bool => (bool) $record->delete()))
                     ->modalDescription(fn (Role $record): string => __('access.delete_role_description', ['role' => $record->name])),
             ]);
     }

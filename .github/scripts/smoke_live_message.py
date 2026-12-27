@@ -11,6 +11,7 @@ through their signed URLs. Finally a second Member joins through an Invite and M
 must get the unread update and the Mention on their own broadcast channel.
 Both join the Instance-wide presence channel: the Owner sees the other's typing,
 and the other receives the Owner's idle whisper with the user id Reverb adds.
+A Member who loses view of the Channel is told and receives none of its Messages.
 """
 
 import html
@@ -386,6 +387,46 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     status, _, body = request("GET", "/settings/profile")
     assert inertia_page(body)["props"]["isOwner"] is True, "the Owner is still there"
 
+    # Losing access: a Channel Override takes view from Everyone. The other is told
+    # on their own channel, leaves the Channel's channel the way the client does,
+    # gets no further Messages from it and can't subscribe again.
+    other_id = posted["message"]["author"]["id"]
+    with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=false", open_timeout=15) as other_socket:
+        other_socket_id = receive(other_socket, "pusher:connection_established")["socket_id"]
+        subscribe(other_socket, other_socket_id, f"private-members.{other_id}", as_=other)
+        subscribe(other_socket, other_socket_id, f"private-channels.{channel_id}", as_=other)
+
+        status, _, body = request("GET", f"/channels/{channel_id}/settings")
+        assert status == 200, f"opening the Channel settings returned {status}"
+        everyone_id = next(r["id"] for r in inertia_page(body)["props"]["roles"] if r["isEveryone"])
+        expect_redirect(request("PUT", f"/channels/{channel_id}/overrides/{everyone_id}", form={"deny[]": "view_channel"}))
+
+        changed = receive(other_socket, "access.changed")
+        assert {"type": "channel", "id": channel_id} in changed["lost"], f"access.changed {changed!r}"
+        other_socket.send(json.dumps({"event": "pusher:unsubscribe", "data": {"channel": f"private-channels.{channel_id}"}}))
+
+        expect_redirect(
+            request("POST", f"/channels/{channel_id}/messages", form={"body": "not for everyone"}),
+            f"/channels/{channel_id}",
+        )
+        deadline = time.monotonic() + 3
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                frame = json.loads(other_socket.recv(timeout=remaining))
+            except TimeoutError:
+                break
+            assert frame.get("event") != "message.posted", f"a Member without access received {frame!r}"
+        status, _, _ = request(
+            "POST", "/broadcasting/auth",
+            payload={"socket_id": other_socket_id, "channel_name": f"private-channels.{channel_id}"}, as_=other,
+        )
+        assert status == 403, f"subscribing again without access returned {status}"
+
+        # View back: told again, with nothing lost.
+        expect_redirect(request("PUT", f"/channels/{channel_id}/overrides/{everyone_id}", form={}))
+        changed = receive(other_socket, "access.changed")
+        assert changed["lost"] == [], f"access.changed {changed!r}"
+
     # Moderation: the Owner deletes the other's Message (live for everyone), then
     # puts them in Timeout (posting refused) and Bans them (logged out).
     other_id = posted["message"]["author"]["id"]
@@ -405,4 +446,4 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     location = expect_redirect(request("GET", "/dashboard", as_=other))
     assert location.endswith("/login"), f"a Banned Member was sent to {location}"
 
-print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, searched, exported, deleted an account, and moderated a Member.")
+print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, searched, exported, deleted an account, lost access, and moderated a Member.")

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Chat;
 
+use App\Access\AccessChanges;
 use App\Chat\ConversationPage;
 use App\Events\DirectConversationJoined;
 use App\Events\ParticipantsChanged;
@@ -116,7 +117,7 @@ class DirectConversationController extends Controller
     /**
      * Leave for good. The last one out erases the conversation (ADR 0004).
      */
-    public function leave(Request $request, DirectConversation $conversation): RedirectResponse
+    public function leave(Request $request, DirectConversation $conversation, AccessChanges $access): RedirectResponse
     {
         Gate::authorize('view', $conversation);
         Gate::authorize('leave', $conversation);
@@ -125,6 +126,9 @@ class DirectConversationController extends Controller
         $member = $request->user();
         $conversation->participants()->detach($member->id);
         DB::table('read_markers')->where('member_id', $member->id)->where('direct_conversation_id', $conversation->id)->delete();
+
+        // The leaver's other tabs stop receiving it at once.
+        $access->tell($member->id, [$conversation->reference()]);
 
         if (! $conversation->participants()->exists()) {
             $conversation->delete();

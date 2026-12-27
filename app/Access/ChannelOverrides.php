@@ -15,7 +15,10 @@ use Illuminate\Validation\ValidationException;
  */
 class ChannelOverrides
 {
-    public function __construct(private readonly Authorisation $authorisation) {}
+    public function __construct(
+        private readonly Authorisation $authorisation,
+        private readonly AccessChanges $access,
+    ) {}
 
     public function mayEdit(Member $member, Role $role): bool
     {
@@ -64,14 +67,16 @@ class ChannelOverrides
             }
         }
 
-        if ($allow === [] && $deny === []) {
-            $current?->delete();
+        // Members who lose view of the Channel leave it at once.
+        $this->access->around(function () use ($channel, $role, $current, $allow, $deny): void {
+            if ($allow === [] && $deny === []) {
+                $current?->delete();
+            } else {
+                $channel->overrides()->updateOrCreate(['role_id' => $role->id], ['allow' => $allow, 'deny' => $deny]);
+            }
 
-            return;
-        }
-
-        $channel->overrides()->updateOrCreate(['role_id' => $role->id], ['allow' => $allow, 'deny' => $deny]);
-        $channel->unsetRelation('overrides');
+            $channel->unsetRelation('overrides');
+        }, channel: $channel);
     }
 
     /**
