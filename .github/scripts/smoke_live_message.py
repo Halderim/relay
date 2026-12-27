@@ -95,15 +95,15 @@ def png(width: int, height: int) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
-def upload(path: str, fields: dict, name: str, content: bytes, content_type: str):
-    """A multipart POST with one file under files[], as the composer sends it."""
+def upload(path: str, fields: dict, name: str, content: bytes, content_type: str, field: str = "files[]"):
+    """A multipart POST with one file, under files[] as the composer sends it unless field says otherwise."""
     boundary = uuid.uuid4().hex
     parts = [
         f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
         for key, value in fields.items()
     ]
     parts.append(
-        f'--{boundary}\r\nContent-Disposition: form-data; name="files[]"; filename="{name}"\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{name}"\r\n'
         f"Content-Type: {content_type}\r\n\r\n".encode() + content + b"\r\n"
     )
     data = b"".join(parts) + f"--{boundary}--\r\n".encode()
@@ -252,6 +252,14 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     assert status == 200 and headers["Content-Type"] == "image/webp", f"thumbnail: {status} {headers['Content-Type']}"
     print(f"thumbnail: {len(body)} bytes instead of {len(image)}")
 
+    # An avatar: cropped, stored as WebP, shown with the author's Messages.
+    expect_redirect(upload("/settings/avatar", {}, "me.png", png(600, 400), "image/png", field="avatar"), "/settings/profile")
+    expect_redirect(request("POST", f"/channels/{channel_id}/messages", form={"body": "with a face"}), f"/channels/{channel_id}")
+    avatar_url = receive(socket, "message.posted")["message"]["author"]["avatar"]
+    status, headers, body = fetch(avatar_url)
+    assert status == 200 and headers["Content-Type"] == "image/webp", f"avatar: {status} {headers['Content-Type']}"
+    print(f"avatar: {len(body)} bytes")
+
     # A second Member, through an Invite, Mentions the Owner.
     expect_redirect(request("POST", "/invites", form={"max_uses": 1}))
     status, _, body = request("GET", "/invites")
@@ -308,4 +316,4 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
         typing = receive(socket, "typing")
         assert typing["member"]["display_name"] == "Second", f"typing {typing!r}"
 
-print("Received posting, editing, Reactions, deleting, Attachments, unread updates, a Mention, presence and typing over the WebSocket.")
+print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence and typing over the WebSocket.")

@@ -26,6 +26,7 @@ class MessageResource extends JsonResource
                 'id' => $this->author->id,
                 'username' => $this->author->username,
                 'display_name' => $this->author->display_name,
+                'avatar' => $this->author->avatar,
             ],
             'created_at' => $this->created_at?->toIso8601String(),
             'edited_at' => $this->edited_at?->toIso8601String(),

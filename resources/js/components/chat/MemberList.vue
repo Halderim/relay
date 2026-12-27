@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import type { PresenceStatus } from '@/composables/usePresence';
 import { usePresence } from '@/composables/usePresence';
 import { useTranslations } from '@/composables/useTranslations';
 
-type ListedMember = { id: number; username: string; display_name: string };
+type ListedMember = {
+    id: number;
+    username: string;
+    display_name: string;
+    avatar?: string | null;
+};
 
 const props = defineProps<{ members: ListedMember[] }>();
 
@@ -27,7 +33,7 @@ const groups = computed(() =>
 const dot: Record<PresenceStatus, string> = {
     online: 'bg-emerald-500',
     idle: 'bg-amber-400',
-    offline: 'border border-muted-foreground/50 bg-transparent',
+    offline: 'bg-muted-foreground/40',
 };
 </script>
 
@@ -50,12 +56,15 @@ const dot: Record<PresenceStatus, string> = {
                     :class="{ 'opacity-60': group.key === 'offline' }"
                     :title="`@${member.username}`"
                 >
-                    <span
-                        class="size-2.5 shrink-0 rounded-full"
-                        :class="dot[group.key]"
-                        role="img"
-                        :aria-label="t(`chat.status_${group.key}`)"
-                    />
+                    <span class="relative">
+                        <MemberAvatar :member="member" size="sm" />
+                        <span
+                            class="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background"
+                            :class="dot[group.key]"
+                            role="img"
+                            :aria-label="t(`chat.status_${group.key}`)"
+                        />
+                    </span>
                     <span class="truncate">{{ member.display_name }}</span>
                 </li>
             </ul>

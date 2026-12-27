@@ -31,6 +31,8 @@ export type MessageAuthor = {
     id: number;
     username: string;
     display_name: string;
+    /** The current avatar's URL; null without one. */
+    avatar?: string | null;
 };
 
 export type Message = {

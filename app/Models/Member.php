@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Access\Authorisation;
 use App\Access\Permission;
+use App\Members\Avatars;
 use Database\Factories\MemberFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -43,14 +44,48 @@ use Laravel\Passkeys\Passkeys;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property string|null $avatar_disk
+ * @property string|null $avatar_path
+ * @property-read string|null $avatar
  * @property-read Collection<int, Role> $roles
  */
 #[Fillable(['username', 'display_name', 'email', 'password'])]
-#[Hidden(['password', 'is_owner', 'roles', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'is_owner', 'roles', 'avatar_disk', 'avatar_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class Member extends Authenticatable implements FilamentUser, HasName, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * @var list<string>
+     */
+    protected $appends = ['avatar'];
+
+    protected static function booted(): void
+    {
+        // Erasure (ADR 0004): the avatar goes with the account.
+        static::deleted(fn (Member $member) => app(Avatars::class)->forget($member));
+    }
+
+    /**
+     * The URL of the avatar, or null without one. Relative, so it works under any host.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function avatar(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->avatar_path === null
+            ? null
+            : route('avatars.show', ['member' => $this->id, 'version' => $this->avatarVersion()], absolute: false));
+    }
+
+    /**
+     * Changes with every new avatar, so its URL can be cached for good.
+     */
+    public function avatarVersion(): string
+    {
+        return substr(hash('sha256', (string) $this->avatar_path), 0, 16);
+    }
 
     /**
      * The Owner, or null before Setup has been completed.

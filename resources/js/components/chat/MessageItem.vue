@@ -6,6 +6,7 @@ import { toast } from 'vue-sonner';
 import MessageController from '@/actions/App/Http/Controllers/Chat/MessageController';
 import ReactionController from '@/actions/App/Http/Controllers/Chat/ReactionController';
 import AttachmentList from '@/components/chat/AttachmentList.vue';
+import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import MessageBody from '@/components/chat/MessageBody.vue';
 import ReactionBar from '@/components/chat/ReactionBar.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -166,7 +167,7 @@ const actionClass =
         <button
             v-if="message.reply_to"
             type="button"
-            class="mb-0.5 flex max-w-full items-center gap-1 truncate text-xs text-muted-foreground hover:text-foreground"
+            class="mb-0.5 ml-11 flex max-w-full items-center gap-1 truncate text-xs text-muted-foreground hover:text-foreground"
             :title="t('chat.jump_to_original')"
             @click="jumpToOriginal"
         >
@@ -181,72 +182,84 @@ const actionClass =
         </button>
         <p
             v-else-if="message.is_reply"
-            class="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground italic"
+            class="mb-0.5 ml-11 flex items-center gap-1 text-xs text-muted-foreground italic"
         >
             <CornerUpLeft class="size-3" />
             {{ t('chat.reply_deleted') }}
         </p>
 
-        <header class="flex items-baseline gap-2">
-            <span
-                class="font-medium"
-                :class="{ 'text-muted-foreground italic': !message.author }"
-                :title="message.author ? `@${message.author.username}` : ''"
-            >
-                {{ message.author?.display_name ?? t('chat.deleted_member') }}
-            </span>
-            <time
-                class="text-xs text-muted-foreground"
-                :datetime="message.created_at"
-                >{{ time }}</time
-            >
-            <span
-                v-if="message.edited_at"
-                class="text-xs text-muted-foreground"
-                >{{ t('chat.edited') }}</span
-            >
-        </header>
+        <div class="flex gap-3">
+            <MemberAvatar class="mt-0.5" :member="message.author" />
+            <div class="min-w-0 flex-1">
+                <header class="flex items-baseline gap-2">
+                    <span
+                        class="font-medium"
+                        :class="{
+                            'text-muted-foreground italic': !message.author,
+                        }"
+                        :title="
+                            message.author ? `@${message.author.username}` : ''
+                        "
+                    >
+                        {{
+                            message.author?.display_name ??
+                            t('chat.deleted_member')
+                        }}
+                    </span>
+                    <time
+                        class="text-xs text-muted-foreground"
+                        :datetime="message.created_at"
+                        >{{ time }}</time
+                    >
+                    <span
+                        v-if="message.edited_at"
+                        class="text-xs text-muted-foreground"
+                        >{{ t('chat.edited') }}</span
+                    >
+                </header>
 
-        <form v-if="editing" class="mt-1" @submit.prevent="save">
-            <label :for="`edit-${message.id}`" class="sr-only">{{
-                t('chat.edit')
-            }}</label>
-            <textarea
-                :id="`edit-${message.id}`"
-                ref="editor"
-                v-model="edit.body"
-                maxlength="4000"
-                class="field-sizing-content max-h-64 w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/50"
-                @keydown="onEditKeydown"
-            />
-            <p
-                v-if="edit.errors.body"
-                class="text-sm text-red-600 dark:text-red-500"
-            >
-                {{ edit.errors.body }}
-            </p>
-            <p class="text-xs text-muted-foreground">
-                {{ t('chat.editing_hint') }}
-            </p>
-        </form>
-        <MessageBody
-            v-else-if="message.body !== ''"
-            :body="message.body"
-            :own-mentions="ownMentions"
-        />
+                <form v-if="editing" class="mt-1" @submit.prevent="save">
+                    <label :for="`edit-${message.id}`" class="sr-only">{{
+                        t('chat.edit')
+                    }}</label>
+                    <textarea
+                        :id="`edit-${message.id}`"
+                        ref="editor"
+                        v-model="edit.body"
+                        maxlength="4000"
+                        class="field-sizing-content max-h-64 w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/50"
+                        @keydown="onEditKeydown"
+                    />
+                    <p
+                        v-if="edit.errors.body"
+                        class="text-sm text-red-600 dark:text-red-500"
+                    >
+                        {{ edit.errors.body }}
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        {{ t('chat.editing_hint') }}
+                    </p>
+                </form>
+                <MessageBody
+                    v-else-if="message.body !== ''"
+                    :body="message.body"
+                    :own-mentions="ownMentions"
+                />
 
-        <AttachmentList
-            :channel-id="channelId"
-            :message-id="message.id"
-            :attachments="message.attachments"
-        />
+                <AttachmentList
+                    :channel-id="channelId"
+                    :message-id="message.id"
+                    :attachments="message.attachments"
+                />
 
-        <ReactionBar
-            :reactions="message.reactions"
-            :member-id="memberId"
-            :can-react="canReact"
-            @toggle="toggleReaction"
-        />
+                <ReactionBar
+                    :reactions="message.reactions"
+                    :member-id="memberId"
+                    :can-react="canReact"
+                    @toggle="toggleReaction"
+                />
+            </div>
+        </div>
 
         <div
             v-if="!editing"
