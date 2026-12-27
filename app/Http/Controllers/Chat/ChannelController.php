@@ -15,6 +15,8 @@ use App\Models\ChannelOverride;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Role;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -44,7 +46,7 @@ class ChannelController extends Controller
         return Inertia::render('Dashboard');
     }
 
-    public function show(Request $request, Channel $channel, Unread $unread): Response
+    public function show(Request $request, Channel $channel, Unread $unread, Settings $settings): Response
     {
         Gate::authorize('view', $channel);
 
@@ -65,6 +67,13 @@ class ChannelController extends Controller
             'canPost' => Gate::allows('post', $channel),
             'canManage' => Gate::allows('update', $channel),
             'canReact' => Gate::allows('react', $channel),
+            'canAttach' => Gate::allows('attach', $channel),
+            // The limits uploads are checked against, so the client can tell before sending.
+            'attachmentRules' => [
+                'maxSize' => $settings->int(Setting::AttachmentMaxSize) * 1024 * 1024,
+                'maxFiles' => $settings->int(Setting::AttachmentMaxFiles),
+                'types' => $settings->attachmentTypes(),
+            ],
             // Newest first. The client shows each page reversed, and older pages
             // are appended as the Member scrolls up (InfiniteScroll in reverse mode).
             'messages' => Inertia::scroll(fn () => MessageResource::collection(

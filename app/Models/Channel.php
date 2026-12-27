@@ -106,6 +106,17 @@ class Channel extends Model
         return $this->hasMany(Message::class);
     }
 
+    protected static function booted(): void
+    {
+        // The database drops the Messages with the Channel; their Attachments'
+        // files are erased here (ADR 0004).
+        static::deleting(function (Channel $channel): void {
+            Attachment::query()
+                ->whereIn('message_id', $channel->messages()->select('id'))
+                ->each(fn (Attachment $attachment) => $attachment->delete());
+        });
+    }
+
     /**
      * @return array<string, string>
      */

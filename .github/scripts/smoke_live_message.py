@@ -6,7 +6,8 @@ Needs the `websockets` package. Logs in as the given Member (the Owner, after
 Setup), creates a Category and a Channel, subscribes to the Channel's private
 broadcast channel the way Echo does, then posts a Reply, edits it, reacts to it,
 takes the Reaction back and deletes it, waiting for each broadcast to arrive.
-Finally a second Member joins through an Invite and Mentions the Owner, who
+Then it uploads an image, waits for the queue's thumbnail and fetches both
+through their signed URLs. Finally a second Member joins through an Invite and Mentions the Owner, who
 must get the unread update and the Mention on their own broadcast channel.
 """
 
@@ -14,8 +15,11 @@ import html
 import http.cookiejar
 import json
 import re
+import struct
 import sys
 import time
+import uuid
+import zlib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -76,6 +80,53 @@ def request(method: str, path: str, form: dict | None = None, payload: dict | No
             return response.status, response.headers, response.read().decode()
     except urllib.error.HTTPError as error:
         return error.code, error.headers, error.read().decode()
+
+
+def png(width: int, height: int) -> bytes:
+    """A plain red PNG, built without image libraries."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = b"".join(b"\x00" + b"\xc8\x32\x32" * width for _ in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def upload(path: str, fields: dict, name: str, content: bytes, content_type: str):
+    """A multipart POST with one file under files[], as the composer sends it."""
+    boundary = uuid.uuid4().hex
+    parts = [
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+        for key, value in fields.items()
+    ]
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="files[]"; filename="{name}"\r\n'
+        f"Content-Type: {content_type}\r\n\r\n".encode() + content + b"\r\n"
+    )
+    data = b"".join(parts) + f"--{boundary}--\r\n".encode()
+    headers = {
+        "Accept": "text/html",
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "X-XSRF-TOKEN": xsrf(),
+    }
+    req = urllib.request.Request(BASE + path, data=data, headers=headers, method="POST")
+    try:
+        with opener.open(req, timeout=30) as response:
+            return response.status, response.headers, b""
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read()
+
+
+def fetch(url: str, with_session: bool = True):
+    """GET a URL (relative to BASE or absolute) as bytes, signed in or not."""
+    url = urllib.parse.urljoin(BASE + "/", url)
+    client = opener if with_session else urllib.request.build_opener(KeepRedirects)
+    try:
+        with client.open(urllib.request.Request(url), timeout=15) as response:
+            return response.status, response.headers, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read()
 
 
 def expect_redirect(result, to: str | None = None) -> str:
@@ -176,6 +227,25 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     status, _, _ = request("DELETE", path, payload={})
     assert status == 200, f"deleting returned {status}"
     assert receive(socket, "message.deleted")["id"] == reply["id"]
+
+    # An image Attachment: stored, thumbnailed by the queue, served signed.
+    image = png(1200, 600)
+    expect_redirect(
+        upload(f"/channels/{channel_id}/messages", {"body": "a picture"}, "smoke.png", image, "image/png"),
+        f"/channels/{channel_id}",
+    )
+    attachment = receive(socket, "message.posted")["message"]["attachments"][0]
+    assert attachment["is_image"] and attachment["width"] == 1200, f"received {attachment!r}"
+    status, headers, body = fetch(attachment["url"])
+    assert status == 200 and body == image, f"the signed URL returned {status}"
+    assert headers["Content-Type"] == "image/png", f"served as {headers['Content-Type']}"
+    status, _, _ = fetch(attachment["url"], with_session=False)
+    assert status == 302, f"a guest got {status} for the signed URL"
+
+    thumbnailed = receive(socket, "message.edited", timeout=30)["message"]["attachments"][0]
+    status, headers, body = fetch(thumbnailed["thumbnail_url"])
+    assert status == 200 and headers["Content-Type"] == "image/webp", f"thumbnail: {status} {headers['Content-Type']}"
+    print(f"thumbnail: {len(body)} bytes instead of {len(image)}")
 
     # A second Member, through an Invite, Mentions the Owner.
     expect_redirect(request("POST", "/invites", form={"max_uses": 1}))

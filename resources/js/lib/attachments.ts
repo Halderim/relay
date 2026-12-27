@@ -1,0 +1,71 @@
+import type { AttachmentRules } from '@/types';
+
+type Translate = (
+    key: string,
+    replace?: Record<string, string | number>,
+) => string;
+
+/**
+ * Sizes as people read them: 1.4 MB, 12 KB, 512 B.
+ */
+export function formatSize(bytes: number): string {
+    if (bytes < 1024) {
+        return `${bytes} B`;
+    }
+
+    const units = ['KB', 'MB', 'GB'];
+    let value = bytes / 1024;
+    let unit = 0;
+
+    while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024;
+        unit++;
+    }
+
+    return `${value < 10 ? value.toFixed(1).replace(/\.0$/, '') : Math.round(value)} ${units[unit]}`;
+}
+
+export function extensionOf(name: string): string {
+    const dot = name.lastIndexOf('.');
+
+    return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * The files that may be added to those already chosen, and why the others
+ * may not: the same rules the server checks (StoreMessageRequest), so most
+ * mistakes show before anything is uploaded.
+ */
+export function acceptFiles(
+    chosen: File[],
+    added: File[],
+    rules: AttachmentRules,
+    t: Translate,
+): { files: File[]; errors: string[] } {
+    const files = [...chosen];
+    const errors: string[] = [];
+
+    for (const file of added) {
+        if (!rules.types.includes(extensionOf(file.name))) {
+            errors.push(
+                t('chat.attachment_type_not_allowed', { name: file.name }),
+            );
+        } else if (file.size > rules.maxSize) {
+            errors.push(
+                t('chat.attachment_too_large', {
+                    name: file.name,
+                    size: formatSize(rules.maxSize),
+                }),
+            );
+        } else if (files.length >= rules.maxFiles) {
+            errors.push(
+                t('chat.attachment_too_many', { count: rules.maxFiles }),
+            );
+            break;
+        } else {
+            files.push(file);
+        }
+    }
+
+    return { files, errors };
+}

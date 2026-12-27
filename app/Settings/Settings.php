@@ -103,11 +103,17 @@ class Settings
 
         Validator::make(
             $values,
-            collect($settings)->mapWithKeys(fn (Setting $setting) => [$setting->value => $setting->rules()])->all(),
+            collect($settings)
+                ->flatMap(fn (Setting $setting): array => array_filter([
+                    $setting->value => $setting->rules(),
+                    $setting->value.'.*' => $setting->itemRules(),
+                ]))
+                ->all(),
             attributes: collect($settings)->mapWithKeys(fn (Setting $setting) => [$setting->value => __($setting->label())])->all(),
         )->validate();
 
         $this->ensureOpenHasTestedMail($values);
+        $this->ensureS3IsComplete($values);
 
         DB::transaction(function () use ($values) {
             foreach ($values as $key => $value) {
@@ -127,6 +133,45 @@ class Settings
         // so no request can cache the old values in between.
         $this->cache->forget(self::CACHE_KEY);
         DB::afterCommit(fn () => $this->cache->forget(self::CACHE_KEY));
+    }
+
+    /**
+     * The allowed Attachment file extensions, lowercase.
+     *
+     * @return list<string>
+     */
+    public function attachmentTypes(): array
+    {
+        $types = $this->get(Setting::AttachmentTypes);
+
+        return is_array($types) ? array_values(array_filter($types, 'is_string')) : [];
+    }
+
+    /**
+     * S3 storage can't work without a bucket and credentials, judged on the
+     * values as they will be stored.
+     *
+     * @param  array<string, mixed>  $values
+     *
+     * @throws ValidationException
+     */
+    private function ensureS3IsComplete(array $values): void
+    {
+        $value = fn (Setting $setting): mixed => array_key_exists($setting->value, $values) ? $values[$setting->value] : $this->get($setting);
+
+        if ($value(Setting::AttachmentStorage) !== 's3') {
+            return;
+        }
+
+        $missing = collect([Setting::S3Bucket, Setting::S3Key, Setting::S3Secret])
+            ->filter(fn (Setting $setting): bool => blank($value($setting)))
+            ->mapWithKeys(fn (Setting $setting): array => [
+                $setting->value => __('validation.required', ['attribute' => __($setting->label())]),
+            ]);
+
+        if ($missing->isNotEmpty()) {
+            throw ValidationException::withMessages($missing->all());
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ import { computed, nextTick, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import MessageController from '@/actions/App/Http/Controllers/Chat/MessageController';
 import ReactionController from '@/actions/App/Http/Controllers/Chat/ReactionController';
+import AttachmentList from '@/components/chat/AttachmentList.vue';
 import MessageBody from '@/components/chat/MessageBody.vue';
 import ReactionBar from '@/components/chat/ReactionBar.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -68,7 +69,11 @@ async function startEditing(): Promise<void> {
 }
 
 async function save(): Promise<void> {
-    if (edit.processing || edit.body.trim() === '') {
+    // A Message of only Attachments may be left without text.
+    if (
+        edit.processing ||
+        (edit.body.trim() === '' && props.message.attachments.length === 0)
+    ) {
         return;
     }
 
@@ -170,7 +175,9 @@ const actionClass =
                 message.reply_to.author?.display_name ??
                 t('chat.deleted_member')
             }}</span>
-            <span class="truncate">{{ message.reply_to.excerpt }}</span>
+            <span class="truncate">{{
+                message.reply_to.excerpt || t('chat.attachments_only')
+            }}</span>
         </button>
         <p
             v-else-if="message.is_reply"
@@ -222,7 +229,17 @@ const actionClass =
                 {{ t('chat.editing_hint') }}
             </p>
         </form>
-        <MessageBody v-else :body="message.body" :own-mentions="ownMentions" />
+        <MessageBody
+            v-else-if="message.body !== ''"
+            :body="message.body"
+            :own-mentions="ownMentions"
+        />
+
+        <AttachmentList
+            :channel-id="channelId"
+            :message-id="message.id"
+            :attachments="message.attachments"
+        />
 
         <ReactionBar
             :reactions="message.reactions"

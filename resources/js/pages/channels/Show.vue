@@ -12,13 +12,15 @@ import {
     replaceMessage,
     setReactions,
 } from '@/lib/messageUpdates';
-import type { Channel, Message } from '@/types';
+import type { AttachmentRules, Channel, Message } from '@/types';
 
 const props = defineProps<{
     channel: Channel;
     canPost: boolean;
     canManage: boolean;
     canReact: boolean;
+    canAttach: boolean;
+    attachmentRules: AttachmentRules;
     /** The last Message read before opening the Channel; 0 without a read marker. */
     lastReadId: number;
     messages: { data: Message[] };
@@ -175,6 +177,8 @@ async function scrollToNewest(): Promise<void> {
             class="sticky bottom-0 bg-background"
             :channel="channel"
             :reply-to="replyTo"
+            :can-attach="canAttach"
+            :attachment-rules="attachmentRules"
             @posted="scrollToNewest"
             @cancel-reply="replyTo = null"
         />
