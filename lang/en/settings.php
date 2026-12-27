@@ -23,6 +23,7 @@ return [
     'attachment_max_files' => 'Files per Message',
     'attachment_types' => 'Allowed file types',
     'idle_after_minutes' => 'Idle after',
+    'require_admin_two_factor' => 'Require two-factor authentication for Administrators',
     'test_mail_subject' => 'Test email',
     'test_mail_body' => 'This test email shows that the SMTP settings of your Instance work.',
 ];

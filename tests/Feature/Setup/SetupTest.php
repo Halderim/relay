@@ -1,5 +1,7 @@
 <?php
 
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Support\Facades\Redis;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\FreshInstance;
@@ -43,6 +45,11 @@ test('completing Setup logs the Owner in and takes them to the Admin Panel', fun
 
     $this->assertAuthenticated();
 
+    // Two-factor authentication comes first, by default, without asking for the password again.
+    $this->get('/admin')->assertRedirect(route('security.edit'));
+    $this->get(route('security.edit'))->assertOk();
+
+    app(Settings::class)->set(Setting::RequireAdminTwoFactor, false);
     $this->get('/admin')->assertOk()->assertSee('Gaming Clan');
 });
 

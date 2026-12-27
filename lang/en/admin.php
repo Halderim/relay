@@ -21,6 +21,8 @@ return [
         'test_failed' => 'The test email couldn\'t be sent',
         'test_sent' => 'Test email sent to :email',
         'attachments' => 'Attachments',
+        'security' => 'Security',
+        'require_admin_two_factor_help' => 'Members with Admin Panel access must set up an authenticator app before they can open the Admin Panel.',
         'idle_after_minutes_help' => 'Members without input for this long show as idle to others. Applies after their next page load.',
         'minutes' => 'minutes',
         'attachment_max_files_help' => 'Up to 20. All files of one Message together may be at most 256 MB.',

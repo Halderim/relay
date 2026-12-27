@@ -3,6 +3,7 @@
 use App\Mail\MailSettings;
 use App\Models\Member;
 use App\Models\Role;
+use App\Settings\Setting;
 use App\Settings\Settings;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +31,12 @@ pest()->extend(TestCase::class)
         }
     })
     ->in('Feature');
+
+// The Admin Panel tests are about the panel's pages, not about two-factor
+// authentication, which is required there by default; Auth/AdministratorTwoFactorTest
+// covers that requirement with the default on.
+pest()->beforeEach(fn () => app(Settings::class)->set(Setting::RequireAdminTwoFactor, false))
+    ->in('Feature/Admin');
 
 /*
 |--------------------------------------------------------------------------

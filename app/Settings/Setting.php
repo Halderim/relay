@@ -34,6 +34,7 @@ enum Setting: string
     case AttachmentMaxFiles = 'attachment_max_files';
     case AttachmentTypes = 'attachment_types';
     case IdleAfterMinutes = 'idle_after_minutes';
+    case RequireAdminTwoFactor = 'require_admin_two_factor';
 
     /**
      * The value returned while the Setting has never been written.
@@ -59,6 +60,8 @@ enum Setting: string
             // File extensions, lowercase.
             // Without input for this long, a Member shows as idle.
             self::IdleAfterMinutes => 5,
+            // Admin Panel accounts can change everything, so they get the extra lock unless switched off.
+            self::RequireAdminTwoFactor => true,
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
@@ -94,6 +97,7 @@ enum Setting: string
             self::AttachmentMaxFiles => ['required', 'integer', 'between:1,20'],
             self::AttachmentTypes => ['required', 'array', 'min:1', 'max:100'],
             self::IdleAfterMinutes => ['required', 'integer', 'between:1,120'],
+            self::RequireAdminTwoFactor => ['required', 'boolean'],
         };
     }
 
