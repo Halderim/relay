@@ -108,6 +108,7 @@ return [
     'direct_search' => 'Search by name or Username',
     'direct_no_results' => 'No Members found',
     'direct_too_many' => 'A Direct Conversation has at most :max participants.',
+    'direct_member_unavailable' => ':member can\'t be added to a Direct Conversation.',
     'direct_leave' => 'Leave conversation',
     'direct_leave_confirm' => 'Leave this conversation? You can only come back if someone adds you again.',
     'direct_message_from' => 'Message from :author',

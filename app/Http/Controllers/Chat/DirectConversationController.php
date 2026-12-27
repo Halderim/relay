@@ -34,7 +34,8 @@ class DirectConversationController extends Controller
                 'id' => $conversation->id,
                 'title' => $conversation->titleFor($member),
             ],
-            'canAddParticipants' => $conversation->participants->count() < DirectConversation::MAX_PARTICIPANTS,
+            'canAddParticipants' => $conversation->participants->count() < DirectConversation::MAX_PARTICIPANTS
+                && Gate::allows('addParticipants', $conversation),
             'maxParticipants' => DirectConversation::MAX_PARTICIPANTS,
         ]);
     }
@@ -50,6 +51,7 @@ class DirectConversationController extends Controller
         /** @var Member $starter */
         $starter = $request->user();
         $others = $this->members($request, $starter, DirectConversation::MAX_PARTICIPANTS - 1);
+        $this->refuseUnavailable($others);
         $this->refuseBlocked($starter, $others);
 
         if ($others->count() === 1 && ($existing = $this->pairWith($starter, $others->first())) !== null) {
@@ -71,7 +73,8 @@ class DirectConversationController extends Controller
     }
 
     /**
-     * Any participant adds others, as long as the conversation stays within ten.
+     * A participant who may start Direct Conversations adds others, as long as
+     * the conversation stays within ten.
      */
     public function addParticipants(Request $request, DirectConversation $conversation): RedirectResponse
     {
@@ -81,8 +84,11 @@ class DirectConversationController extends Controller
         /** @var Member $member */
         $member = $request->user();
         $added = $this->members($request, $member, DirectConversation::MAX_PARTICIPANTS);
-        // Bringing someone into a conversation is starting one with them.
-        $this->refuseBlocked($member, $added->reject(fn (Member $m): bool => $conversation->hasParticipant($m)));
+        // Bringing someone into a conversation is starting one with them, so the
+        // same Members are refused. Those already in it are left as they are.
+        $newcomers = $added->reject(fn (Member $m): bool => $conversation->hasParticipant($m));
+        $this->refuseUnavailable($newcomers);
+        $this->refuseBlocked($member, $newcomers);
 
         DB::transaction(function () use ($conversation, $added): void {
             // Locked, so two participants adding at once can't pass ten together.
@@ -159,6 +165,24 @@ class DirectConversationController extends Controller
         if ($blocker !== null) {
             throw ValidationException::withMessages([
                 'member_ids' => __('blocking.refused', ['member' => $blocker->display_name]),
+            ]);
+        }
+    }
+
+    /**
+     * Refuse Banned and unverified Members, whom Member search doesn't offer either.
+     *
+     * @param  Collection<int, Member>  $members
+     *
+     * @throws ValidationException
+     */
+    private function refuseUnavailable(Collection $members): void
+    {
+        $unavailable = $members->first(fn (Member $m): bool => $m->isBanned() || $m->email_verified_at === null);
+
+        if ($unavailable !== null) {
+            throw ValidationException::withMessages([
+                'member_ids' => __('chat.direct_member_unavailable', ['member' => $unavailable->display_name]),
             ]);
         }
     }
