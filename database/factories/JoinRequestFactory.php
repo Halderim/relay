@@ -27,6 +27,6 @@ class JoinRequestFactory extends Factory
 
     public function rejected(): static
     {
-        return $this->state(['status' => JoinRequestStatus::Rejected, 'decided_at' => now()]);
+        return $this->state(['status' => JoinRequestStatus::Rejected, 'decided_at' => now(), 'password' => null]);
     }
 }

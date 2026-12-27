@@ -30,6 +30,8 @@ return [
         'require_admin_two_factor_help' => 'Members with Admin Panel access must set up an authenticator app before they can open the Admin Panel.',
         'idle_after_minutes_help' => 'Members without input for this long show as idle to others. Applies after their next page load.',
         'minutes' => 'minutes',
+        'days' => 'days',
+        'join_request_retention_days_help' => 'A rejected request loses its password at once and its name and email address after this many days. The person can apply again or join through an Invite right away.',
         'attachment_max_files_help' => 'Up to 20. All files of one Message together may be at most 256 MB.',
         'attachment_types_help' => 'File extensions such as pdf or png. Images among them (jpg, png, gif, webp) are shown inline; everything else is offered as a download.',
         'storage_local' => 'Local volume',

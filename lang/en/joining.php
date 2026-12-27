@@ -27,7 +27,6 @@ return [
     'requests_closed' => 'This Instance doesn\'t take Join Requests. Ask a Member for an Invite.',
     'request_sent' => 'Your Join Request has been sent. You can log in once an Administrator has approved it.',
     'request_pending' => 'Your Join Request is still pending. You can log in once an Administrator has approved it.',
-    'request_rejected' => 'Your Join Request has been rejected.',
     'join_request' => 'Join Request',
     'join_requests' => 'Join Requests',
     'request_statuses' => [

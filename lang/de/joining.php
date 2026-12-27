@@ -27,7 +27,6 @@ return [
     'requests_closed' => 'Diese Instanz nimmt keine Beitrittsanfragen an. Bitte ein Mitglied um eine Einladung.',
     'request_sent' => 'Deine Beitrittsanfrage wurde gesendet. Du kannst dich anmelden, sobald ein Administrator sie freigegeben hat.',
     'request_pending' => 'Deine Beitrittsanfrage ist noch offen. Du kannst dich anmelden, sobald ein Administrator sie freigegeben hat.',
-    'request_rejected' => 'Deine Beitrittsanfrage wurde abgelehnt.',
     'join_request' => 'Beitrittsanfrage',
     'join_requests' => 'Beitrittsanfragen',
     'request_statuses' => [

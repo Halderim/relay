@@ -75,6 +75,7 @@ class Settings extends Page
         $this->form->fill([
             Setting::InstanceName->value => $settings->string(Setting::InstanceName),
             Setting::JoinPolicy->value => $settings->joinPolicy()->value,
+            Setting::JoinRequestRetentionDays->value => $settings->int(Setting::JoinRequestRetentionDays),
             Setting::IdleAfterMinutes->value => $settings->int(Setting::IdleAfterMinutes),
             Setting::RequireAdminTwoFactor->value => $settings->bool(Setting::RequireAdminTwoFactor),
             Setting::SmtpHost->value => $settings->nullableString(Setting::SmtpHost),
@@ -289,6 +290,13 @@ class Settings extends Page
                             && $get('join_policy') !== JoinPolicy::Open->value
                             && ! ($this->smtpFromForm($get)['host'] !== null && $mail->isTestedWith($this->smtpFromForm($get))))
                         ->rules(Setting::JoinPolicy->rules())
+                        ->required(),
+                    TextInput::make(Setting::JoinRequestRetentionDays->value)
+                        ->label(__(Setting::JoinRequestRetentionDays->label()))
+                        ->helperText(__('admin.settings.join_request_retention_days_help'))
+                        ->integer()
+                        ->suffix(__('admin.settings.days'))
+                        ->rules(Setting::JoinRequestRetentionDays->rules())
                         ->required(),
                 ]),
             ]);

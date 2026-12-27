@@ -6,6 +6,8 @@ use App\Joining\JoinRequestStatus;
 use Database\Factories\JoinRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,13 +17,14 @@ use Illuminate\Support\Str;
 
 /**
  * An application for an account that waits for approval under the Approval Join
- * Policy. Approving it turns it into a Member and deletes it.
+ * Policy. Approving it turns it into a Member and deletes it. Rejecting it erases
+ * the password at once; the rest goes after the retention Setting (ADR 0004).
  *
  * @property int $id
  * @property string $email
  * @property string $username
  * @property string $display_name
- * @property string $password
+ * @property string|null $password null once rejected
  * @property JoinRequestStatus $status
  * @property Carbon|null $decided_at
  * @property Carbon|null $created_at
@@ -63,7 +66,18 @@ class JoinRequest extends Model
 
     public function reject(): void
     {
-        $this->forceFill(['status' => JoinRequestStatus::Rejected, 'decided_at' => now()])->save();
+        $this->forceFill(['status' => JoinRequestStatus::Rejected, 'decided_at' => now(), 'password' => null])->save();
+    }
+
+    /**
+     * Pending requests: only these reserve an email address and a username.
+     *
+     * @param  Builder<JoinRequest>  $query
+     */
+    #[Scope]
+    protected function pending(Builder $query): void
+    {
+        $query->where('status', JoinRequestStatus::Pending);
     }
 
     /**
