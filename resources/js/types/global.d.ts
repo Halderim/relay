@@ -1,6 +1,7 @@
 import type { Directive } from 'vue';
 import type { Translations } from '@/composables/useTranslations';
 import type { Auth } from '@/types/auth';
+import type { Sidebar } from '@/types/chat';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -21,6 +22,8 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             translations: Translations;
+            /** Null for guests. */
+            sidebar: Sidebar | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

@@ -1,0 +1,31 @@
+<?php
+
+// Strings of the chat client: Channels, Categories and Messages.
+return [
+    'channels' => 'Channels',
+    'category' => 'Category',
+    'category_name' => 'Category name',
+    'channel_name' => 'Channel name',
+    'channel_description' => 'Description',
+    'message' => 'Message',
+    'create_category' => 'Create Category',
+    'create_category_description' => 'Categories group Channels in the sidebar.',
+    'create_channel' => 'Create Channel',
+    'create_channel_in' => 'Create a Channel in :category',
+    'create' => 'Create',
+    'cancel' => 'Cancel',
+    'no_channels' => 'No Channels yet',
+    'no_channels_owner' => 'Create a Category, then add the first Channel to it.',
+    'no_channels_member' => 'Nobody has created a Channel yet.',
+    'no_messages' => 'No Messages yet. Start the conversation.',
+    'message_placeholder' => 'Message #:channel',
+    'send' => 'Send',
+    'composer_hint' => 'Enter to send, Shift+Enter for a new line',
+    'loading_older' => 'Loading older Messages…',
+    'load_older' => 'Load older Messages',
+    'beginning' => 'This is the beginning of #:channel.',
+    'deleted_member' => 'Deleted Member',
+    'edited' => '(edited)',
+    'spoiler' => 'Spoiler, click to reveal',
+    'rate_limited' => 'You are posting too fast. Try again in :seconds seconds.',
+];
