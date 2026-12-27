@@ -6,6 +6,8 @@ import { router } from '@inertiajs/vue3';
 import AvatarController from '@/actions/App/Http/Controllers/Settings/AvatarController';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
+import type { DataExportState } from '@/components/DataExport.vue';
+import DataExport from '@/components/DataExport.vue';
 import DeleteAccount from '@/components/DeleteAccount.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -26,6 +28,13 @@ defineOptions({
         ],
     },
 });
+
+defineProps<{
+    /** The Owner hands over ownership before deleting their account. */
+    isOwner: boolean;
+    dataExport: DataExportState;
+    exportKeepDays: number;
+}>();
 
 const page = usePage();
 const member = computed(() => page.props.auth.member);
@@ -205,5 +214,7 @@ function removeAvatar(): void {
         </Form>
     </div>
 
-    <DeleteAccount />
+    <DataExport :data-export="dataExport" :keep-days="exportKeepDays" />
+
+    <DeleteAccount :is-owner="isOwner" />
 </template>

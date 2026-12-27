@@ -348,6 +348,44 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     assert found("face picture") == [], "a missing word finds nothing"
     assert found("just") == ["just us"], f"direct message search: {found('just')!r}"
 
+    # Export: built by the queue worker, offered through a signed link.
+    expect_redirect(request("POST", "/settings/export", as_=other))
+    for _ in range(30):
+        status, _, body = request("GET", "/settings/profile", as_=other)
+        export = inertia_page(body)["props"]["dataExport"]
+        if export["status"] != "pending":
+            break
+        time.sleep(1)
+    assert export["status"] == "ready", f"export {export!r}"
+    status, _, body = request("GET", export["url"], as_=other)
+    data = json.loads(body)
+    assert status == 200 and data["profile"]["username"] == "smoke_second", f"export {status} {data.get('profile')!r}"
+    assert "hi @" + owner_username in [m["body"] for m in data["messages"]], "the export holds own Messages"
+
+    # Account deletion: a third Member leaves and keeps their Message, now by the
+    # Deleted Member; the Owner can't delete their account before handing over.
+    expect_redirect(request("POST", "/invites", form={"max_uses": 1}))
+    status, _, body = request("GET", "/invites")
+    third_path = urllib.parse.urlparse(inertia_page(body)["props"]["invites"][0]["url"]).path
+    third = browser()
+    request("GET", third_path, as_=third)
+    form = {"email": "smoke-third@example.com", "username": "smoke_third", "display_name": "Third",
+            "password": PASSWORD + "-3", "password_confirmation": PASSWORD + "-3"}
+    expect_redirect(request("POST", third_path, form=form, as_=third), "/dashboard")
+    expect_redirect(
+        request("POST", f"/channels/{channel_id}/messages", form={"body": "farewell everyone"}, as_=third),
+        f"/channels/{channel_id}",
+    )
+    receive(socket, "message.posted")
+    location = expect_redirect(request("DELETE", "/settings/profile", form={"password": PASSWORD + "-3"}, as_=third))
+    assert location.rstrip("/") == BASE, f"deleting the account led to {location}"
+    status, _, body = request("GET", "/search?q=farewell")
+    kept = inertia_page(body)["props"]["results"]["items"]
+    assert [(item["excerpt"], item["author"]) for item in kept] == [("farewell everyone", None)], f"kept {kept!r}"
+    location = expect_redirect(request("DELETE", "/settings/profile", form={"password": PASSWORD}))
+    status, _, body = request("GET", "/settings/profile")
+    assert inertia_page(body)["props"]["isOwner"] is True, "the Owner is still there"
+
     # Moderation: the Owner deletes the other's Message (live for everyone), then
     # puts them in Timeout (posting refused) and Bans them (logged out).
     other_id = posted["message"]["author"]["id"]
@@ -367,4 +405,4 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     location = expect_redirect(request("GET", "/dashboard", as_=other))
     assert location.endswith("/login"), f"a Banned Member was sent to {location}"
 
-print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, searched, and moderated a Member.")
+print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, searched, exported, deleted an account, and moderated a Member.")

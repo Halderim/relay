@@ -1,0 +1,104 @@
+<?php
+
+use App\Events\DataExportReady;
+use App\Jobs\ExportMemberData;
+use App\Models\Attachment;
+use App\Models\Channel;
+use App\Models\DataExport;
+use App\Models\DirectConversation;
+use App\Models\Member;
+use App\Models\Message;
+use App\Models\Reaction;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    Storage::fake(DataExport::DISK);
+    $this->member = Member::factory()->create(['username' => 'ada', 'display_name' => 'Ada', 'email' => 'ada@example.com']);
+});
+
+/**
+ * The export file of the Member's latest export, decoded.
+ *
+ * @return array<string, mixed>
+ */
+function exportedData(Member $member): array
+{
+    $export = DataExport::query()->where('member_id', $member->id)->latest('id')->firstOrFail();
+
+    return json_decode(Storage::disk(DataExport::DISK)->get($export->path), true, flags: JSON_THROW_ON_ERROR);
+}
+
+test('asking for an export queues it once', function () {
+    Queue::fake();
+
+    $this->actingAs($this->member)->post(route('exports.store'))->assertRedirect();
+    $this->post(route('exports.store'));
+
+    Queue::assertPushed(ExportMemberData::class, 1);
+    expect(DataExport::query()->sole()->status)->toBe(DataExport::PENDING);
+    $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('dataExport.status', 'pending'));
+});
+
+test('the export holds the profile and only the Member\'s own Messages, Attachments by name', function () {
+    Event::fake([DataExportReady::class]);
+    $channel = Channel::factory()->create(['name' => 'general']);
+    $own = Message::factory()->for($channel)->for($this->member, 'author')->create(['body' => 'my words']);
+    Attachment::factory()->for($own)->create(['name' => 'plan.pdf']);
+    $direct = DirectConversation::factory()->between($this->member, Member::factory()->create())->create();
+    Message::factory()->inDirect($direct)->for($this->member, 'author')->create(['body' => 'privately']);
+    Message::factory()->for($channel)->create(['body' => 'someone else\'s words']);
+    Reaction::factory()->for($this->member)->for($own)->create(['emoji' => '👍']);
+
+    $this->actingAs($this->member)->post(route('exports.store'));
+
+    $data = exportedData($this->member);
+    expect($data['profile'])->toMatchArray(['username' => 'ada', 'display_name' => 'Ada', 'email' => 'ada@example.com', 'is_owner' => false])
+        ->and(array_column($data['messages'], 'body'))->toBe(['my words', 'privately'])
+        ->and($data['messages'][0]['conversation'])->toBe(['type' => 'channel', 'id' => $channel->id, 'name' => 'general'])
+        ->and($data['messages'][0]['attachments'][0])->toMatchArray(['name' => 'plan.pdf'])
+        ->and($data['messages'][1]['conversation'])->toBe(['type' => 'direct', 'id' => $direct->id])
+        ->and($data['reactions'][0])->toMatchArray(['message_id' => $own->id, 'emoji' => '👍'])
+        ->and(json_encode($data))->not->toContain('someone else');
+    Event::assertDispatched(DataExportReady::class, fn (DataExportReady $event): bool => $event->broadcastOn()->name === 'private-members.'.$this->member->id);
+});
+
+test('the finished export is offered through a signed link, to its Member only', function () {
+    $this->actingAs($this->member)->post(route('exports.store'));
+
+    $url = null;
+    $this->get(route('profile.edit'))->assertInertia(function (Assert $page) use (&$url) {
+        $page->where('dataExport.status', 'ready');
+        $url = $page->toArray()['props']['dataExport']['url'];
+    });
+
+    $download = $this->get($url)->assertOk()->assertDownload('chat-export-ada-'.now()->format('Y-m-d').'.json');
+    expect(json_decode($download->streamedContent(), true)['profile']['username'])->toBe('ada');
+
+    // Without the signature, or for someone else, there is nothing.
+    $export = DataExport::query()->sole();
+    $this->get('/exports/'.$export->id)->assertForbidden();
+    $this->actingAs(Member::factory()->create())->get($url)->assertNotFound();
+});
+
+test('a failed export says so', function () {
+    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::PENDING]);
+
+    (new ExportMemberData($export->id))->failed(new RuntimeException('disk full'));
+
+    expect($export->fresh()->status)->toBe(DataExport::FAILED);
+});
+
+test('expired exports and their files are erased daily', function () {
+    Storage::disk(DataExport::DISK)->put('exports/old.json', '{}');
+    $old = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::READY, 'path' => 'exports/old.json', 'completed_at' => now()->subDays(DataExport::KEEP_DAYS + 1)]);
+    $fresh = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::READY, 'path' => 'exports/new.json', 'completed_at' => now()]);
+
+    $this->artisan('exports:prune')->assertSuccessful();
+
+    expect(DataExport::query()->pluck('id')->all())->toBe([$fresh->id]);
+    Storage::disk(DataExport::DISK)->assertMissing('exports/old.json');
+    expect($old->exists)->toBeTrue();
+});

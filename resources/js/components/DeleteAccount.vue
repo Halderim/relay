@@ -17,8 +17,15 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { useTranslations } from '@/composables/useTranslations';
+
+defineProps<{
+    /** The Owner can't delete their account before handing over ownership. */
+    isOwner: boolean;
+}>();
 
 const passwordInput = useTemplateRef('passwordInput');
+const { t } = useTranslations();
 </script>
 
 <template>
@@ -37,7 +44,10 @@ const passwordInput = useTemplateRef('passwordInput');
                     Please proceed with caution, this cannot be undone.
                 </p>
             </div>
-            <Dialog>
+            <p v-if="isOwner" class="text-sm text-red-600 dark:text-red-100">
+                {{ t('members.deletion.owner_first') }}
+            </p>
+            <Dialog v-else>
                 <DialogTrigger as-child>
                     <Button
                         variant="destructive"
@@ -62,13 +72,41 @@ const passwordInput = useTemplateRef('passwordInput');
                                 account?</DialogTitle
                             >
                             <DialogDescription>
-                                Once your account is deleted, all of its
-                                resources and data will also be permanently
-                                deleted. Please enter your password to confirm
-                                you would like to permanently delete your
-                                account.
+                                Your profile, email address, avatar and
+                                attachments are erased for good. Enter your
+                                password to confirm.
                             </DialogDescription>
                         </DialogHeader>
+
+                        <fieldset class="grid gap-2 text-sm">
+                            <legend class="mb-1 font-medium">
+                                Your messages
+                            </legend>
+                            <label class="flex items-start gap-2">
+                                <input
+                                    type="radio"
+                                    name="delete_messages"
+                                    value="0"
+                                    checked
+                                    class="mt-1"
+                                />
+                                <span
+                                    >Keep them, shown as written by
+                                    <em>Deleted Member</em>, so conversations
+                                    stay readable.</span
+                                >
+                            </label>
+                            <label class="flex items-start gap-2">
+                                <input
+                                    type="radio"
+                                    name="delete_messages"
+                                    value="1"
+                                    class="mt-1"
+                                />
+                                <span>Delete all of them as well.</span>
+                            </label>
+                        </fieldset>
+                        <InputError :message="errors.account" />
 
                         <div class="grid gap-2">
                             <Label for="password" class="sr-only"

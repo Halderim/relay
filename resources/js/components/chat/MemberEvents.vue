@@ -146,6 +146,13 @@ if (page.props.reverb) {
     // locks or unlocks, or the server logs a Banned Member out.
     useEcho(channel, '.moderation.updated', () => router.reload());
 
+    // The data export finished: an open profile page offers it.
+    useEcho(channel, '.export.ready', () => {
+        if (page.component === 'settings/Profile') {
+            router.reload({ only: ['dataExport'] });
+        }
+    });
+
     // Someone started a Direct Conversation with this Member or added them.
     useEcho(channel, '.direct.joined', () =>
         router.reload({ only: ['sidebar'] }),

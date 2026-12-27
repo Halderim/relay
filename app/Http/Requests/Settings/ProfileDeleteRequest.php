@@ -19,6 +19,7 @@ class ProfileDeleteRequest extends FormRequest
     {
         return [
             'password' => $this->currentPasswordRules(),
+            'delete_messages' => ['sometimes', 'boolean'],
         ];
     }
 }
