@@ -130,6 +130,16 @@ docker compose up -d
 
 Database migrations run automatically before the app starts. Read the release notes first, and take a backup before every upgrade. To move to a release that changed `docker-compose.yml`, download the new file from the release and run the same two commands.
 
+## Locked out of two-factor authentication
+
+A Member who lost both their authenticator app and their recovery codes can't log in, and an Owner in that position can't reach the Admin Panel either. Whoever runs the server can turn two-factor authentication off for them, by email address or username:
+
+```sh
+docker compose exec app php artisan members:reset-two-factor ada@example.com
+```
+
+The command asks for confirmation first. The Member then logs in with their password and can set up two-factor authentication again.
+
 ## Back up
 
 ```sh
