@@ -51,9 +51,13 @@ class DirectConversationPolicy
     /**
      * Any participant may add others; there is no owner. The limit is checked when adding.
      */
+    /**
+     * Adding Members starts a conversation with them, so it takes the same Permission.
+     */
     public function addParticipants(Member $member, DirectConversation $conversation): bool
     {
-        return $conversation->hasParticipant($member);
+        return $conversation->hasParticipant($member)
+            && $this->authorisation->can($member, Permission::StartDirectConversations);
     }
 
     public function leave(Member $member, DirectConversation $conversation): bool

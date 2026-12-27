@@ -54,6 +54,17 @@ describe('starting', function () {
             && $event->broadcastAs() === 'direct.joined');
     });
 
+    test('a Direct Conversation can\'t be started with Banned or unverified Members', function (string $state) {
+        $unavailable = $state === 'banned'
+            ? Member::factory()->create(['banned_at' => now(), 'display_name' => 'Mallory'])
+            : Member::factory()->unverified()->create(['display_name' => 'Mallory']);
+
+        $this->actingAs($this->ada)->post(route('direct.store'), ['member_ids' => [$this->bob->id, $unavailable->id]])
+            ->assertSessionHasErrors(['member_ids' => __('chat.direct_member_unavailable', ['member' => 'Mallory'])]);
+
+        expect(DirectConversation::query()->count())->toBe(0);
+    })->with(['banned', 'unverified']);
+
     test('starting again with the same Member opens the existing conversation', function () {
         $existing = conversationOf($this->ada, $this->bob);
 
@@ -126,6 +137,40 @@ describe('adding and leaving', function () {
             ->assertSessionHasNoErrors();
 
         expect($conversation->participants()->count())->toBe(2);
+    });
+
+    test('a participant who lost the Permission to start Direct Conversations can\'t add anyone', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        withoutEveryone(Permission::StartDirectConversations);
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$this->eve->id]])
+            ->assertForbidden();
+
+        expect($conversation->participants()->count())->toBe(2);
+        // The conversation itself stays usable, and the page offers no adding.
+        $this->get(route('direct.show', $conversation))->assertInertia(fn (Assert $page) => $page->where('canAddParticipants', false));
+    });
+
+    test('Banned and unverified Members can\'t be added, as Member search doesn\'t offer them', function (string $state) {
+        $conversation = conversationOf($this->ada, $this->bob);
+        $unavailable = $state === 'banned'
+            ? Member::factory()->create(['banned_at' => now(), 'display_name' => 'Mallory'])
+            : Member::factory()->unverified()->create(['display_name' => 'Mallory']);
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$unavailable->id]])
+            ->assertSessionHasErrors(['member_ids' => __('chat.direct_member_unavailable', ['member' => 'Mallory'])]);
+
+        expect($conversation->participants()->count())->toBe(2);
+    })->with(['banned', 'unverified']);
+
+    test('a Banned participant already in the conversation doesn\'t stop adding others', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        $this->bob->forceFill(['banned_at' => now()])->save();
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$this->bob->id, $this->eve->id]])
+            ->assertSessionHasNoErrors();
+
+        expect($conversation->participants()->count())->toBe(3);
     });
 
     test('someone outside can\'t add anyone', function () {

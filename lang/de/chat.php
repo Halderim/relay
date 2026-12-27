@@ -108,6 +108,7 @@ return [
     'direct_search' => 'Nach Name oder Benutzername suchen',
     'direct_no_results' => 'Keine Mitglieder gefunden',
     'direct_too_many' => 'Eine Unterhaltung hat höchstens :max Teilnehmende.',
+    'direct_member_unavailable' => ':member kann keiner Unterhaltung hinzugefügt werden.',
     'direct_leave' => 'Unterhaltung verlassen',
     'direct_leave_confirm' => 'Diese Unterhaltung verlassen? Du kannst nur zurückkommen, wenn dich jemand wieder hinzufügt.',
     'direct_message_from' => 'Nachricht von :author',
