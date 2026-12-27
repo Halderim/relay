@@ -41,6 +41,12 @@ class Attachment extends Model
 
     protected static function booted(): void
     {
+        // A thumbnail job may have saved a path since this model was loaded. Read it
+        // again under the row lock, which the job takes too (GenerateThumbnail).
+        static::deleting(function (Attachment $attachment): void {
+            $attachment->thumbnail_path = static::query()->whereKey($attachment->getKey())->lockForUpdate()->value('thumbnail_path');
+        });
+
         // Erasure (ADR 0004): the files go with the row, once it is really gone.
         static::deleted(function (Attachment $attachment): void {
             $paths = array_values(array_filter([$attachment->path, $attachment->thumbnail_path]));
@@ -49,6 +55,14 @@ class Attachment extends Model
                 rescue(fn () => app(AttachmentStorage::class)->disk($attachment->disk)->delete($paths));
             });
         });
+    }
+
+    /**
+     * In a transaction, so the lock the deleting hook takes holds until the row is gone.
+     */
+    public function delete(): ?bool
+    {
+        return DB::transaction(fn (): ?bool => parent::delete());
     }
 
     /**

@@ -190,6 +190,46 @@ describe('images and thumbnails', function () {
         Event::assertDispatched(MessageEdited::class, fn (MessageEdited $event) => $event->broadcastWith()['message']['attachments'][0]['thumbnail_url'] !== null);
     });
 
+    test('a thumbnail written while its Message is deleted is erased too', function () {
+        Queue::fake();
+        postFiles($this->channel, [png('wide.png', 1600, 800)]);
+        $attachment = Attachment::query()->sole();
+        $fake = Storage::disk(AttachmentStorage::LOCAL);
+        // Deletes the Message just before the thumbnail is written, after decoding.
+        $disk = new class($fake->getDriver(), $fake->getAdapter(), $fake->getConfig()) extends FilesystemAdapter
+        {
+            public ?Closure $beforePut = null;
+
+            public function put($path, $contents, $options = []): string|bool
+            {
+                if ($this->beforePut !== null) {
+                    ($this->beforePut)();
+                }
+
+                return parent::put($path, $contents, $options);
+            }
+        };
+        $disk->beforePut = fn () => $attachment->message->delete();
+        Storage::set(AttachmentStorage::LOCAL, $disk);
+
+        (new GenerateThumbnail($attachment->id))->handle(app(AttachmentStorage::class));
+
+        expect(Attachment::query()->count())->toBe(0)
+            ->and($fake->allFiles())->toBe([]);
+    });
+
+    test('deleting an Attachment loaded before its thumbnail was saved erases the thumbnail too', function () {
+        Queue::fake();
+        postFiles($this->channel, [png('wide.png', 1600, 800)]);
+        $stale = Attachment::query()->sole();
+
+        (new GenerateThumbnail($stale->id))->handle(app(AttachmentStorage::class));
+        expect($stale->thumbnail_path)->toBeNull();
+        $stale->delete();
+
+        expect(Storage::disk(AttachmentStorage::LOCAL)->allFiles())->toBe([]);
+    });
+
     test('the thumbnail job ends quietly when the Message is gone', function () {
         (new GenerateThumbnail(999))->handle(app(AttachmentStorage::class));
 
