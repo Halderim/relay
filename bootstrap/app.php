@@ -7,6 +7,7 @@ use App\Http\Middleware\LeaveInertiaForAdminPanel;
 use App\Http\Middleware\LogOutBannedMembers;
 use App\Http\Middleware\RedirectToSetup;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\TrackMemberSessions;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -37,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             RedirectToSetup::class,
             LogOutBannedMembers::class,
+            TrackMemberSessions::class,
             EnsurePasswordResetIsAvailable::class,
             HandleAppearance::class,
             SetLocale::class,

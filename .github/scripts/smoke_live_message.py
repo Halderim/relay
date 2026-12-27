@@ -12,6 +12,7 @@ must get the unread update and the Mention on their own broadcast channel.
 Both join the Instance-wide presence channel: the Owner sees the other's typing,
 and the other receives the Owner's idle whisper with the user id Reverb adds.
 A Member who loses view of the Channel is told and receives none of its Messages.
+A Ban ends the Banned Member's session in Redis at once.
 """
 
 import html
@@ -445,5 +446,11 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     expect_redirect(request("POST", f"/members/{other_id}/ban"))
     location = expect_redirect(request("GET", "/dashboard", as_=other))
     assert location.endswith("/login"), f"a Banned Member was sent to {location}"
+    # The Ban ended the session in Redis: the request came in as a guest, so the
+    # login page carries no "banned" error. Had the session survived, the
+    # LogOutBannedMembers fallback would have logged them out with that error.
+    status, _, body = request("GET", "/login", as_=other)
+    errors = inertia_page(body)["props"].get("errors") or {}
+    assert not errors, f"the Banned Member's session survived the Ban: {errors!r}"
 
 print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, searched, exported, deleted an account, lost access, and moderated a Member.")
