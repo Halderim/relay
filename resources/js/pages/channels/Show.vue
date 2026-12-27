@@ -2,6 +2,7 @@
 import { Head, InfiniteScroll } from '@inertiajs/vue3';
 import { Hash } from '@lucide/vue';
 import { computed, nextTick } from 'vue';
+import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MessageComposer from '@/components/chat/MessageComposer.vue';
 import MessageItem from '@/components/chat/MessageItem.vue';
 import { useTranslations } from '@/composables/useTranslations';
@@ -91,6 +92,8 @@ async function scrollToNewest(): Promise<void> {
                 {{ t('chat.no_messages') }}
             </p>
         </InfiniteScroll>
+
+        <LiveMessages :key="channel.id" :channel-id="channel.id" />
 
         <MessageComposer
             :key="channel.id"

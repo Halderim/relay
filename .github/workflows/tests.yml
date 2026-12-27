@@ -116,6 +116,15 @@ jobs:
           # Setup is locked for good.
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/setup")" = "404"
 
+          echo "SMOKE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Post a Message and receive it over a WebSocket through nginx
+        run: |
+          python3 -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --quiet 'websockets==15.0.1'
+          /tmp/smoke-venv/bin/python .github/scripts/smoke_live_message.py \
+            "http://localhost:${HTTP_PORT:-8080}" owner@example.com "$SMOKE_PASSWORD"
+
       - name: Show logs
         if: failure()
         run: docker compose --profile https logs
