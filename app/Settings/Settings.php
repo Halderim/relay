@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Joining\JoinPolicy;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -59,6 +60,11 @@ class Settings
         }
 
         return $value;
+    }
+
+    public function joinPolicy(): JoinPolicy
+    {
+        return JoinPolicy::tryFrom($this->string(Setting::JoinPolicy)) ?? JoinPolicy::InviteOnly;
     }
 
     /**

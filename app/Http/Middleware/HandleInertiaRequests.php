@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Category;
 use App\Models\Channel;
+use App\Models\Invite;
 use App\Models\Member;
 use App\Settings\Setting;
 use App\Settings\Settings;
@@ -64,7 +65,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * The Categories and the Channels the Member may view, for the chat sidebar, in order.
      *
-     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, canManageChannels: bool}|null
+     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, canManageChannels: bool, canCreateInvites: bool}|null
      */
     protected function sidebar(?Member $member): ?array
     {
@@ -96,6 +97,7 @@ class HandleInertiaRequests extends Middleware
         return [
             'categories' => $categories,
             'canManageChannels' => $canManageChannels,
+            'canCreateInvites' => $member->can('create', Invite::class),
         ];
     }
 }

@@ -4,11 +4,13 @@ namespace App\Filament\Pages;
 
 use App\Access\Authorisation;
 use App\Access\Permission;
+use App\Joining\JoinPolicy;
 use App\Models\Member;
 use App\Settings\Setting;
 use App\Settings\Settings as InstanceSettings;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -57,6 +59,7 @@ class Settings extends Page
     {
         $this->form->fill([
             Setting::InstanceName->value => $settings->string(Setting::InstanceName),
+            Setting::JoinPolicy->value => $settings->joinPolicy()->value,
         ]);
     }
 
@@ -68,6 +71,13 @@ class Settings extends Page
                 TextInput::make(Setting::InstanceName->value)
                     ->label(__(Setting::InstanceName->label()))
                     ->rules(Setting::InstanceName->rules())
+                    ->required(),
+                Radio::make(Setting::JoinPolicy->value)
+                    ->label(__(Setting::JoinPolicy->label()))
+                    ->options(collect(JoinPolicy::cases())->mapWithKeys(fn (JoinPolicy $policy): array => [$policy->value => $policy->label()])->all())
+                    ->descriptions(collect(JoinPolicy::cases())->mapWithKeys(fn (JoinPolicy $policy): array => [$policy->value => __('joining.policy_descriptions.'.$policy->value)])->all())
+                    ->disableOptionWhen(fn (string $value): bool => ! JoinPolicy::from($value)->isAvailable())
+                    ->rules(Setting::JoinPolicy->rules())
                     ->required(),
             ]);
     }

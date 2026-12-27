@@ -3,12 +3,18 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Joining\JoinPolicy;
+use App\Models\JoinRequest;
+use App\Models\Member;
+use App\Settings\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -39,6 +45,36 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetMemberPassword::class);
+        Fortify::authenticateUsing($this->authenticate(...));
+    }
+
+    /**
+     * Log in a Member by email and password. An applicant whose Join Request is
+     * still waiting, or was rejected, learns that instead of a generic failure, but
+     * only with the right password, so the form reveals nothing about others.
+     *
+     * @throws ValidationException
+     */
+    private function authenticate(Request $request): ?Member
+    {
+        $email = (string) $request->input(Fortify::username());
+        $password = (string) $request->input('password');
+
+        $member = Member::query()->where('email', $email)->first();
+
+        if ($member !== null) {
+            return Hash::check($password, $member->password) ? $member : null;
+        }
+
+        $joinRequest = JoinRequest::query()->where('email', $email)->first();
+
+        if ($joinRequest !== null && Hash::check($password, $joinRequest->password)) {
+            throw ValidationException::withMessages([
+                Fortify::username() => $joinRequest->isPending() ? __('joining.request_pending') : __('joining.request_rejected'),
+            ]);
+        }
+
+        return null;
     }
 
     /**
@@ -48,6 +84,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
+            'canRequestToJoin' => app(Settings::class)->joinPolicy() === JoinPolicy::Approval,
             'status' => $request->session()->get('status'),
         ]));
 
@@ -84,6 +121,20 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($throttleKey);
         });
+
+        // Joining and Invites: fixed limits, not Settings (spec, "Rate limits").
+        RateLimiter::for('join', fn (Request $request) => [
+            Limit::perMinute(5)->by('join|'.$request->ip()),
+            Limit::perHour(20)->by('join|'.$request->ip()),
+        ]);
+
+        // Opening Invite links, so codes can't be guessed by trying them out.
+        RateLimiter::for('invite-lookup', fn (Request $request) => Limit::perMinute(30)->by('invite|'.$request->ip()));
+
+        RateLimiter::for('invites', fn (Request $request) => [
+            Limit::perMinute(5)->by('invites|'.$request->user()?->getAuthIdentifier()),
+            Limit::perDay(50)->by('invites|'.$request->user()?->getAuthIdentifier()),
+        ]);
 
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(

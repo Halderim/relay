@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Models\JoinRequest;
 use App\Models\Member;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,6 +38,7 @@ trait MemberValidationRules
 
     /**
      * Usernames are unique and lowercase, so they can be Mentioned with `@username`.
+     * A Join Request reserves its Username and email until it is decided or deleted.
      * Input is lowercased before validation (see lowercaseUsername()).
      *
      * @return array<int, ValidationRule|array<mixed>|string>
@@ -52,6 +54,7 @@ trait MemberValidationRules
             $memberId === null
                 ? Rule::unique(Member::class)
                 : Rule::unique(Member::class)->ignore($memberId),
+            Rule::unique(JoinRequest::class),
         ];
     }
 
@@ -76,6 +79,7 @@ trait MemberValidationRules
             $memberId === null
                 ? Rule::unique(Member::class)
                 : Rule::unique(Member::class)->ignore($memberId),
+            Rule::unique(JoinRequest::class),
         ];
     }
 }

@@ -74,3 +74,21 @@ function memberWith(Role ...$roles): Member
 
     return $member->fresh() ?? $member;
 }
+
+/**
+ * Valid account data for joining, with overrides.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function registration(array $overrides = []): array
+{
+    return [
+        'email' => 'ada@example.com',
+        'username' => 'ada',
+        'display_name' => 'Ada Lovelace',
+        'password' => 'Correct-Horse-Battery-9',
+        'password_confirmation' => 'Correct-Horse-Battery-9',
+        ...$overrides,
+    ];
+}
