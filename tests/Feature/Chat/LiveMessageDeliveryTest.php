@@ -3,33 +3,8 @@
 use App\Events\MessagePosted;
 use App\Models\Channel;
 use App\Models\Member;
-use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
-
-/**
- * Broadcast through a Reverb connection with known credentials, as the stack does.
- */
-function useReverb(array $options = []): void
-{
-    config([
-        'broadcasting.default' => 'reverb',
-        'broadcasting.connections.reverb.key' => 'test-key',
-        'broadcasting.connections.reverb.secret' => 'test-secret',
-        'broadcasting.connections.reverb.app_id' => '123456',
-        'broadcasting.connections.reverb.options' => [
-            'host' => '127.0.0.1',
-            'port' => 1,
-            'scheme' => 'http',
-            'useTLS' => false,
-            ...$options,
-        ],
-    ]);
-
-    // The channel rules were registered on the broadcaster of the boot-time config.
-    app(BroadcastManager::class)->purge();
-    require base_path('routes/channels.php');
-}
 
 test('posting a Message broadcasts it on that Channel\'s private broadcast channel', function () {
     Event::fake([MessagePosted::class]);

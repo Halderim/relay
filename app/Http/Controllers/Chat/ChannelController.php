@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Chat;
 use App\Access\ChannelOverrides;
 use App\Access\Permission;
 use App\Chat\Unread;
+use App\Events\MemberTyping;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Chat\StoreChannelRequest;
 use App\Http\Requests\Chat\UpdateChannelRequest;
@@ -68,6 +69,12 @@ class ChannelController extends Controller
             'canManage' => Gate::allows('update', $channel),
             'canReact' => Gate::allows('react', $channel),
             'canAttach' => Gate::allows('attach', $channel),
+            // Everyone who can see the Channel, for the member list; who is online comes live.
+            'members' => fn () => $unread->viewers($channel)
+                ->sortBy(fn (Member $viewer): string => mb_strtolower($viewer->display_name))
+                ->map(fn (Member $viewer): array => $viewer->only(['id', 'username', 'display_name']))
+                ->values()
+                ->all(),
             // The limits uploads are checked against, so the client can tell before sending.
             'attachmentRules' => [
                 'maxSize' => $settings->int(Setting::AttachmentMaxSize) * 1024 * 1024,
@@ -134,6 +141,21 @@ class ChannelController extends Controller
                 ];
             }),
         ]);
+    }
+
+    /**
+     * The Member is typing in the Channel; the others' clients show it for a few seconds.
+     */
+    public function typing(Request $request, Channel $channel): \Illuminate\Http\Response
+    {
+        Gate::authorize('view', $channel);
+        Gate::authorize('post', $channel);
+
+        /** @var Member $member */
+        $member = $request->user();
+        MessageController::broadcast(new MemberTyping($channel->id, $member));
+
+        return response()->noContent();
     }
 
     /**

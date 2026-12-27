@@ -33,6 +33,7 @@ enum Setting: string
     case AttachmentMaxSize = 'attachment_max_size';
     case AttachmentMaxFiles = 'attachment_max_files';
     case AttachmentTypes = 'attachment_types';
+    case IdleAfterMinutes = 'idle_after_minutes';
 
     /**
      * The value returned while the Setting has never been written.
@@ -56,6 +57,8 @@ enum Setting: string
             // Files per Message.
             self::AttachmentMaxFiles => 10,
             // File extensions, lowercase.
+            // Without input for this long, a Member shows as idle.
+            self::IdleAfterMinutes => 5,
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
@@ -90,6 +93,7 @@ enum Setting: string
             // PHP's max_file_uploads (docker/php.ini) accepts 20 files per request.
             self::AttachmentMaxFiles => ['required', 'integer', 'between:1,20'],
             self::AttachmentTypes => ['required', 'array', 'min:1', 'max:100'],
+            self::IdleAfterMinutes => ['required', 'integer', 'between:1,120'],
         };
     }
 

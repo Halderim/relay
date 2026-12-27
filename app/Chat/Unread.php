@@ -105,13 +105,13 @@ class Unread
      *
      * @return Collection<int, Member>
      */
-    public function viewers(Channel $channel, Member $except): Collection
+    public function viewers(Channel $channel, ?Member $except = null): Collection
     {
         $channel->loadMissing('overrides');
 
         return Member::query()
             ->with('roles')
-            ->whereKeyNot($except->id)
+            ->when($except !== null, fn ($query) => $query->whereKeyNot($except?->id))
             ->get()
             ->filter(fn (Member $member): bool => $this->authorisation->can($member, Permission::ViewChannel, $channel))
             ->values()

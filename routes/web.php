@@ -36,6 +36,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('channels', [ChannelController::class, 'store'])->name('channels.store');
     Route::get('channels/{channel}', [ChannelController::class, 'show'])->name('channels.show');
+    Route::post('channels/{channel}/typing', [ChannelController::class, 'typing'])->middleware('throttle:typing')->name('channels.typing');
     Route::post('channels/{channel}/read', [ChannelController::class, 'read'])->middleware('throttle:reactions')->name('channels.read');
     Route::get('channels/{channel}/settings', [ChannelController::class, 'settings'])->name('channels.settings');
     Route::patch('channels/{channel}', [ChannelController::class, 'update'])->name('channels.update');

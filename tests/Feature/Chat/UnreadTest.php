@@ -9,7 +9,6 @@ use App\Models\Member;
 use App\Models\Message;
 use App\Models\ReadMarker;
 use App\Models\Role;
-use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -165,7 +164,7 @@ test('a new Message is told to everyone else who can view the Channel, without c
 });
 
 test('only the Member may listen on their own channel', function () {
-    useReverbForAuth();
+    useReverb();
 
     $this->actingAs($this->reader)
         ->post('/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => 'private-members.'.$this->reader->id])
@@ -174,15 +173,3 @@ test('only the Member may listen on their own channel', function () {
         ->post('/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => 'private-members.'.$this->writer->id])
         ->assertForbidden();
 });
-
-function useReverbForAuth(): void
-{
-    config([
-        'broadcasting.default' => 'reverb',
-        'broadcasting.connections.reverb.key' => 'test-key',
-        'broadcasting.connections.reverb.secret' => 'test-secret',
-        'broadcasting.connections.reverb.app_id' => '123456',
-    ]);
-    app(BroadcastManager::class)->purge();
-    require base_path('routes/channels.php');
-}

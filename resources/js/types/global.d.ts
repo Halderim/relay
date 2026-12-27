@@ -25,6 +25,8 @@ declare module '@inertiajs/core' {
             /** Null for guests. */
             reverb: { key: string } | null;
             /** Null for guests. */
+            presence: { idleAfterMinutes: number } | null;
+            /** Null for guests. */
             sidebar: Sidebar | null;
             sidebarOpen: boolean;
             [key: string]: unknown;

@@ -21,6 +21,8 @@ return [
         'test_failed' => 'The test email couldn\'t be sent',
         'test_sent' => 'Test email sent to :email',
         'attachments' => 'Attachments',
+        'idle_after_minutes_help' => 'Members without input for this long show as idle to others. Applies after their next page load.',
+        'minutes' => 'minutes',
         'attachment_max_files_help' => 'Up to 20. All files of one Message together may be at most 256 MB.',
         'attachment_types_help' => 'File extensions such as pdf or png. Images among them (jpg, png, gif, webp) are shown inline; everything else is offered as a download.',
         'storage_local' => 'Local volume',
