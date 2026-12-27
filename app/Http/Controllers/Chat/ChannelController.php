@@ -81,6 +81,8 @@ class ChannelController extends Controller
         $roles = Role::query()->orderByDesc('rank')->get();
 
         return Inertia::render('channels/Settings', [
+            // Which conversation the page is about, as on the Channel itself.
+            'conversation' => $channel->reference(),
             'channel' => $channel->only(['id', 'name', 'description', 'category_id']),
             'categories' => Category::query()->ordered()->get(['id', 'name']),
             'permissions' => array_map(fn (Permission $permission): array => [

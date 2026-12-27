@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Chat\Conversation;
+use App\Chat\ConversationUrl;
 use Database\Factories\ChannelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -117,6 +118,9 @@ class Channel extends Model implements Conversation
         return 'channel_id';
     }
 
+    /**
+     * @return array{type: 'channel', id: int}
+     */
     public function reference(): array
     {
         return ['type' => 'channel', 'id' => $this->id];
@@ -124,9 +128,7 @@ class Channel extends Model implements Conversation
 
     public function url(?int $focusMessageId = null): string
     {
-        return $focusMessageId === null
-            ? route('channels.show', $this)
-            : route('channels.show', [$this, 'message' => $focusMessageId]).'#message-'.$focusMessageId;
+        return ConversationUrl::to('channels.show', $this, $focusMessageId);
     }
 
     public function titleFor(Member $viewer): string

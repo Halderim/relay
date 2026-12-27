@@ -135,6 +135,21 @@ const timeoutUntil = computed(() => {
     return until && Date.parse(until) > Date.now() ? new Date(until) : null;
 });
 
+/** Why the composer is missing: an archive, a Timeout, or a missing Permission. */
+const composerNotice = computed(() => {
+    if (props.readOnlyNotice) {
+        return props.readOnlyNotice;
+    }
+
+    if (timeoutUntil.value) {
+        return t('moderation.in_timeout_until', {
+            time: timeoutUntil.value.toLocaleString(locale()),
+        });
+    }
+
+    return t('chat.cannot_post');
+});
+
 // The server sends history newest first and appends older pages; shown oldest first.
 const history = computed(() => {
     const seen = new Set<number>();
@@ -306,15 +321,7 @@ async function scrollToNewest(): Promise<void> {
                     v-else
                     class="border-t px-4 py-4 text-center text-sm text-muted-foreground"
                 >
-                    {{
-                        readOnlyNotice
-                            ? readOnlyNotice
-                            : timeoutUntil
-                              ? t('moderation.in_timeout_until', {
-                                    time: timeoutUntil.toLocaleString(locale()),
-                                })
-                              : t('chat.cannot_post')
-                    }}
+                    {{ composerNotice }}
                 </p>
             </div>
         </div>

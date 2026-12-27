@@ -4,7 +4,6 @@ namespace App\Filament\Resources\JoinRequests;
 
 use App\Filament\Resources\JoinRequests\Pages\ListJoinRequests;
 use App\Filament\Resources\JoinRequests\Tables\JoinRequestsTable;
-use App\Joining\JoinRequestStatus;
 use App\Models\JoinRequest;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -14,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Join Requests under the Approval Join Policy: approving one creates the Member,
- * rejecting one keeps it so the applicant is told when they log in.
+ * rejecting one erases its password and keeps the rest for the retention Setting (ADR 0004).
  */
 class JoinRequestResource extends Resource
 {
@@ -36,7 +35,7 @@ class JoinRequestResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $pending = JoinRequest::query()->where('status', JoinRequestStatus::Pending)->count();
+        $pending = JoinRequest::query()->pending()->count();
 
         return $pending > 0 ? (string) $pending : null;
     }

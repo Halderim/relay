@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Roles\Pages;
 
-use App\Access\AccessChanges;
 use App\Access\Authorisation;
+use App\Access\Roles;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Roles\Schemas\RoleForm;
 use App\Models\Member;
@@ -34,13 +34,7 @@ class ListRoles extends ListRecords
                 ->schema([
                     RoleForm::permissions(fn (): array => Role::everyone()->permissions),
                 ])
-                ->action(function (array $data, AccessChanges $access): void {
-                    $access->around(function () use ($data): void {
-                        $everyone = Role::everyone();
-                        $everyone->permissions = array_values($data['permissions'] ?? []);
-                        $everyone->save();
-                    });
-                })
+                ->action(fn (array $data, Roles $roles) => $roles->setEveryonePermissions(array_values($data['permissions'] ?? [])))
                 ->successNotificationTitle(__('access.everyone_saved')),
             CreateAction::make(),
         ];

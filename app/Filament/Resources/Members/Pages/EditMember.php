@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Members\Pages;
 
-use App\Access\AccessChanges;
+use App\Access\Roles;
 use App\Filament\Resources\Members\MemberResource;
 use App\Models\Member;
 use Filament\Resources\Pages\EditRecord;
@@ -15,6 +15,13 @@ use Illuminate\Database\Eloquent\Model;
 class EditMember extends EditRecord
 {
     protected static string $resource = MemberResource::class;
+
+    protected Roles $roles;
+
+    public function boot(Roles $roles): void
+    {
+        $this->roles = $roles;
+    }
 
     public function getTitle(): string|Htmlable
     {
@@ -36,11 +43,7 @@ class EditMember extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Member $record */
-        // If the Member loses view of a Channel, their tabs leave it at once.
-        app(AccessChanges::class)->around(
-            fn () => $record->roles()->sync(array_map('intval', (array) ($data['roles'] ?? []))),
-            memberIds: [$record->id],
-        );
+        $this->roles->assign($record, array_values(array_map('intval', (array) ($data['roles'] ?? []))));
 
         return $record;
     }

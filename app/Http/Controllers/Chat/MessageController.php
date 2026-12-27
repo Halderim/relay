@@ -100,9 +100,7 @@ class MessageController extends Controller
 
         LiveUpdates::send(new MessageEdited($message));
 
-        if ($mentioned->isNotEmpty()) {
-            LiveUpdates::send(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
-        }
+        $this->tellMentioned($message, $mentioned);
 
         return response()->json(['message' => (new MessageResource($message))->resolve()]);
     }
@@ -150,6 +148,14 @@ class MessageController extends Controller
             $conversation->forceFill(['last_message_at' => $message->created_at])->save();
         }
 
+        $this->tellMentioned($message, $mentioned);
+    }
+
+    /**
+     * @param  Collection<int, Member>  $mentioned  the Members newly Mentioned
+     */
+    private function tellMentioned(Message $message, Collection $mentioned): void
+    {
         if ($mentioned->isNotEmpty()) {
             LiveUpdates::send(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
         }

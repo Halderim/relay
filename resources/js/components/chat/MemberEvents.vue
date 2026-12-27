@@ -47,23 +47,14 @@ function isWatched(ref: ConversationRef): boolean {
     );
 }
 
-/** The conversation the page shows, its settings included, visible or not. */
+/**
+ * The conversation the page is about, visible or not: a conversation page or a
+ * Channel's settings, which both send it as the `conversation` prop.
+ */
 function openKey(): string | null {
-    if (['channels/Show', 'direct/Show'].includes(page.component)) {
-        const ref = page.props.conversation as ConversationRef | undefined;
+    const ref = page.props.conversation as ConversationRef | undefined;
 
-        return ref === undefined ? null : conversationKey(ref);
-    }
-
-    if (page.component === 'channels/Settings') {
-        const settings = page.props.channel as { id: number } | undefined;
-
-        return settings === undefined
-            ? null
-            : conversationKey({ type: 'channel', id: settings.id });
-    }
-
-    return null;
+    return ref === undefined ? null : conversationKey(ref);
 }
 
 /** The newest Message that arrived for a Conversation while it wasn't watched. */

@@ -68,7 +68,7 @@ class ChannelOverrides
         }
 
         // Members who lose view of the Channel leave it at once.
-        $this->access->around(function () use ($channel, $role, $current, $allow, $deny): void {
+        $this->access->runAndNotify(function () use ($channel, $role, $current, $allow, $deny): void {
             if ($allow === [] && $deny === []) {
                 $current?->delete();
             } else {

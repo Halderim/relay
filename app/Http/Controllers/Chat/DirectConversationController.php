@@ -149,7 +149,7 @@ class DirectConversationController extends Controller
         });
 
         // The leaver's other tabs stop receiving it at once.
-        $access->tell($member->id, [$conversation->reference()]);
+        $access->notifyLost($member->id, [$conversation->reference()]);
 
         if (! $erased) {
             LiveUpdates::send(new ParticipantsChanged($conversation));
