@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Category;
+use App\Models\Channel;
+use App\Models\Member;
 use App\Settings\Setting;
 use App\Settings\Settings;
 use App\Translations\ClientTranslations;
@@ -48,7 +51,40 @@ class HandleInertiaRequests extends Middleware
             // Sent once per locale; the client keeps it across visits (see useTranslations).
             'translations' => Inertia::once(fn () => app(ClientTranslations::class)->forLocale(app()->getLocale()))
                 ->as('translations.'.app()->getLocale()),
+            'sidebar' => fn () => $this->sidebar($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /**
+     * The Categories and their Channels for the chat sidebar, in order.
+     *
+     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, canManageChannels: bool}|null
+     */
+    protected function sidebar(?Member $member): ?array
+    {
+        if ($member === null) {
+            return null;
+        }
+
+        $categories = Category::query()
+            ->ordered()
+            ->with(['channels' => fn ($query) => $query->select(['id', 'category_id', 'name'])])
+            ->get(['id', 'name'])
+            ->map(fn (Category $category): array => [
+                'id' => $category->id,
+                'name' => $category->name,
+                'channels' => $category->channels
+                    ->map(fn (Channel $channel): array => ['id' => $channel->id, 'name' => $channel->name])
+                    ->values()
+                    ->all(),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'categories' => $categories,
+            'canManageChannels' => $member->can('manage', Channel::class),
         ];
     }
 }

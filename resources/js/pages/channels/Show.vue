@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { Head, InfiniteScroll } from '@inertiajs/vue3';
+import { Hash } from '@lucide/vue';
+import { computed, nextTick } from 'vue';
+import MessageComposer from '@/components/chat/MessageComposer.vue';
+import MessageItem from '@/components/chat/MessageItem.vue';
+import { useTranslations } from '@/composables/useTranslations';
+import type { Channel, Message } from '@/types';
+
+const props = defineProps<{
+    channel: Channel;
+    messages: { data: Message[] };
+}>();
+
+const { t } = useTranslations();
+
+// The server sends history newest first and appends older pages; shown oldest first.
+const history = computed(() => {
+    const seen = new Set<number>();
+
+    return props.messages.data
+        .filter((message) => !seen.has(message.id) && seen.add(message.id))
+        .reverse();
+});
+
+async function scrollToNewest(): Promise<void> {
+    await nextTick();
+    window.scrollTo({ top: document.documentElement.scrollHeight });
+}
+</script>
+
+<template>
+    <Head :title="`#${channel.name}`" />
+
+    <div class="flex flex-1 flex-col">
+        <header
+            class="flex items-center gap-2 border-b px-4 py-3 text-sm"
+            :title="channel.description ?? undefined"
+        >
+            <Hash class="size-4 text-muted-foreground" />
+            <h1 class="font-semibold">{{ channel.name }}</h1>
+            <p
+                v-if="channel.description"
+                class="truncate border-l pl-2 text-muted-foreground"
+            >
+                {{ channel.description }}
+            </p>
+        </header>
+
+        <InfiniteScroll
+            :key="channel.id"
+            data="messages"
+            reverse
+            only-next
+            preserve-url
+            class="flex flex-1 flex-col justify-end py-2"
+        >
+            <template #next="{ loading, hasMore, fetch, manualMode }">
+                <p
+                    v-if="loading"
+                    class="px-4 py-2 text-center text-xs text-muted-foreground"
+                >
+                    {{ t('chat.loading_older') }}
+                </p>
+                <button
+                    v-else-if="hasMore && manualMode"
+                    type="button"
+                    class="mx-auto block py-2 text-xs text-muted-foreground underline"
+                    @click="fetch"
+                >
+                    {{ t('chat.load_older') }}
+                </button>
+                <p
+                    v-else-if="!hasMore && history.length > 0"
+                    class="px-4 pt-6 pb-2 text-sm text-muted-foreground"
+                >
+                    {{ t('chat.beginning', { channel: channel.name }) }}
+                </p>
+            </template>
+
+            <MessageItem
+                v-for="message in history"
+                :key="message.id"
+                :message="message"
+            />
+
+            <p
+                v-if="history.length === 0"
+                class="px-4 py-6 text-center text-sm text-muted-foreground"
+            >
+                {{ t('chat.no_messages') }}
+            </p>
+        </InfiniteScroll>
+
+        <MessageComposer
+            :key="channel.id"
+            class="sticky bottom-0 bg-background"
+            :channel="channel"
+            @posted="scrollToNewest"
+        />
+    </div>
+</template>

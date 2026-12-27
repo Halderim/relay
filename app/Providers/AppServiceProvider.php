@@ -2,11 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\Member;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +29,31 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureRateLimits();
+    }
+
+    /**
+     * Fixed limits; the spec keeps them out of the Settings in v1.
+     */
+    protected function configureRateLimits(): void
+    {
+        // Five Messages in five seconds still allows a quick back-and-forth; the
+        // per-minute cap stops a sustained flood that stays under the burst limit.
+        RateLimiter::for('messages', function (Request $request): array {
+            /** @var Member $member */
+            $member = $request->user();
+
+            $tooFast = function (Request $request, array $headers): never {
+                throw ValidationException::withMessages([
+                    'body' => __('chat.rate_limited', ['seconds' => $headers['Retry-After'] ?? 1]),
+                ]);
+            };
+
+            return [
+                Limit::perSecond(5, 5)->by('burst:'.$member->id)->response($tooFast),
+                Limit::perMinute(30)->by('minute:'.$member->id)->response($tooFast),
+            ];
+        });
     }
 
     /**
