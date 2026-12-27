@@ -15,7 +15,12 @@ import {
     replaceMessage,
     setReactions,
 } from '@/lib/messageUpdates';
-import type { AttachmentRules, Message } from '@/types';
+import type {
+    AttachmentRules,
+    ListedMember,
+    Message,
+    ModerationRights,
+} from '@/types';
 
 /**
  * The body of a Channel or Direct Conversation page: history with older pages
@@ -31,12 +36,8 @@ const props = defineProps<{
     canPost: boolean;
     canReact: boolean;
     canAttach: boolean;
-    members: {
-        id: number;
-        username: string;
-        display_name: string;
-        avatar?: string | null;
-    }[];
+    members: ListedMember[];
+    moderation: ModerationRights;
     attachmentRules: AttachmentRules;
     /** The last Message read before opening it; 0 without a read marker. */
     lastReadId: number;
@@ -87,6 +88,39 @@ function onDeleted(id: number): void {
 
 const { t } = useTranslations();
 const key = computed(() => conversationKey(props.conversation));
+
+const ranks = computed(
+    () => new Map(props.members.map((member) => [member.id, member.rank])),
+);
+
+/**
+ * Whether the reader may delete someone else's Message: with the Permission,
+ * against a lower rank. An author no longer listed here is left to the server.
+ */
+function mayModerate(message: Message): boolean {
+    if (!props.moderation.canDeleteOthers) {
+        return false;
+    }
+
+    if (message.author === null) {
+        return true;
+    }
+
+    const rank = ranks.value.get(message.author.id);
+
+    return (
+        message.author.id !== page.props.auth.member.id &&
+        rank !== undefined &&
+        rank < props.moderation.rank
+    );
+}
+
+/** The end of the reader's Timeout, if they are in one. */
+const timeoutUntil = computed(() => {
+    const until = page.props.auth.member.timeout_until;
+
+    return until && Date.parse(until) > Date.now() ? new Date(until) : null;
+});
 
 // The server sends history newest first and appends older pages; shown oldest first.
 const history = computed(() => {
@@ -171,6 +205,7 @@ async function scrollToNewest(): Promise<void> {
                         :conversation="conversation"
                         :can-post="canPost"
                         :can-react="canReact"
+                        :can-moderate="mayModerate(message)"
                         @reply="replyTo = $event"
                         @edited="
                             (edited) =>
@@ -211,10 +246,20 @@ async function scrollToNewest(): Promise<void> {
                     v-else
                     class="border-t px-4 py-4 text-center text-sm text-muted-foreground"
                 >
-                    {{ t('chat.cannot_post') }}
+                    {{
+                        timeoutUntil
+                            ? t('moderation.in_timeout_until', {
+                                  time: timeoutUntil.toLocaleString(),
+                              })
+                            : t('chat.cannot_post')
+                    }}
                 </p>
             </div>
         </div>
-        <MemberList v-if="showMembers" :members="members" />
+        <MemberList
+            v-if="showMembers"
+            :members="members"
+            :moderation="moderation"
+        />
     </div>
 </template>

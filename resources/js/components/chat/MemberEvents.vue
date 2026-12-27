@@ -138,6 +138,10 @@ if (page.props.reverb) {
         unread.clear({ type, id });
     });
 
+    // Put in or out of Timeout, or Banned: the page reloads, so the composer
+    // locks or unlocks, or the server logs a Banned Member out.
+    useEcho(channel, '.moderation.updated', () => router.reload());
+
     // Someone started a Direct Conversation with this Member or added them.
     useEcho(channel, '.direct.joined', () =>
         router.reload({ only: ['sidebar'] }),

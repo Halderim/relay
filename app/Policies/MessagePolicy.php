@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Member;
 use App\Models\Message;
+use App\Moderation\Moderation;
 
 /**
  * What a Member may do with one Message. Seeing its Channel or Direct
@@ -20,12 +21,15 @@ class MessagePolicy
             && $member->can('post', $message->conversation());
     }
 
+    public function __construct(private readonly Moderation $moderation) {}
+
     /**
-     * Authors may always erase what they wrote. Deleting others' Messages comes with moderation (ticket 17).
+     * Authors may always erase what they wrote; moderators others' Messages, by rank.
      */
     public function delete(Member $member, Message $message): bool
     {
-        return $message->member_id === $member->id;
+        return $message->member_id === $member->id
+            || $this->moderation->mayDeleteMessage($member, $message);
     }
 
     public function react(Member $member, Message $message): bool

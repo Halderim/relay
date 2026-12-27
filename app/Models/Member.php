@@ -12,6 +12,7 @@ use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,11 +48,13 @@ use Laravel\Passkeys\Passkeys;
  * @property string|null $avatar_disk
  * @property string|null $avatar_path
  * @property-read string|null $avatar
+ * @property Carbon|null $banned_at
+ * @property Carbon|null $timeout_until
  * @property-read Collection<int, Role> $roles
  * @property-read Collection<int, DirectConversation> $directConversations
  */
 #[Fillable(['username', 'display_name', 'email', 'password'])]
-#[Hidden(['password', 'is_owner', 'roles', 'avatar_disk', 'avatar_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'is_owner', 'banned_at', 'roles', 'avatar_disk', 'avatar_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class Member extends Authenticatable implements FilamentUser, HasName, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
@@ -97,6 +100,30 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
     }
 
     /**
+     * A Banned Member's account is locked: they can't log in and may do nothing.
+     */
+    public function isBanned(): bool
+    {
+        return $this->banned_at !== null;
+    }
+
+    /**
+     * In Timeout, a Member can read but not post or react, until the time set.
+     */
+    public function isInTimeout(): bool
+    {
+        return $this->timeout_until !== null && $this->timeout_until->isFuture();
+    }
+
+    /**
+     * @param  Builder<Member>  $query
+     */
+    public function scopeNotBanned(Builder $query): void
+    {
+        $query->whereNull('banned_at');
+    }
+
+    /**
      * Whether this Member is the Owner of the Instance.
      */
     public function isOwner(): bool
@@ -110,7 +137,7 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return app(Authorisation::class)->can($this, Permission::AccessAdminPanel);
+        return ! $this->isBanned() && app(Authorisation::class)->can($this, Permission::AccessAdminPanel);
     }
 
     /**
@@ -175,6 +202,8 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_owner' => 'boolean',
+            'banned_at' => 'datetime',
+            'timeout_until' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }

@@ -133,7 +133,9 @@ class Unread
     public function viewers(Conversation $channel, ?Member $except = null): Collection
     {
         if ($channel instanceof DirectConversation) {
+            // A Banned Member reads nothing, so they aren't told about anything either.
             return $channel->participants()
+                ->whereNull('members.banned_at')
                 ->with('roles')
                 ->when($except !== null, fn ($query) => $query->whereKeyNot($except?->id))
                 ->get()

@@ -2,8 +2,11 @@
 
 namespace App\Chat;
 
+use App\Access\Authorisation;
+use App\Access\Permission;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Resources\MessageResource;
+use App\Models\Channel;
 use App\Models\Member;
 use App\Models\Message;
 use App\Settings\Setting;
@@ -21,6 +24,7 @@ class ConversationPage
     public function __construct(
         private readonly Unread $unread,
         private readonly Settings $settings,
+        private readonly Authorisation $authorisation,
     ) {}
 
     /**
@@ -42,10 +46,21 @@ class ConversationPage
             'canPost' => Gate::allows('post', $conversation),
             'canReact' => Gate::allows('react', $conversation),
             'canAttach' => Gate::allows('attach', $conversation),
+            // What the reader may moderate here. With each listed Member's rank, the
+            // client offers only what the server would allow; the server checks again.
+            'moderation' => [
+                'rank' => $this->authorisation->rank($reader),
+                'canDeleteOthers' => $this->authorisation->can($reader, Permission::DeleteOthersMessages, $conversation instanceof Channel ? $conversation : null),
+                'canTimeout' => $this->authorisation->can($reader, Permission::TimeoutMembers),
+                'canBan' => $this->authorisation->can($reader, Permission::BanMembers),
+            ],
             // Everyone who can read it, for the member list; who is online comes live.
             'members' => fn () => $this->unread->viewers($conversation)
                 ->sortBy(fn (Member $viewer): string => mb_strtolower($viewer->display_name))
-                ->map(fn (Member $viewer): array => $viewer->only(['id', 'username', 'display_name', 'avatar']))
+                ->map(fn (Member $viewer): array => [
+                    ...$viewer->only(['id', 'username', 'display_name', 'avatar']),
+                    'rank' => $this->authorisation->rank($viewer),
+                ])
                 ->values()
                 ->all(),
             // The limits uploads are checked against, so the client can tell before sending.

@@ -18,6 +18,7 @@ use App\Models\Channel;
 use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
+use App\Moderation\Moderation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,12 +109,21 @@ class MessageController extends Controller
     /**
      * Erase one's own Message for good (ADR 0004).
      */
-    public function destroy(Conversation $conversation, Message $message): JsonResponse
+    public function destroy(Request $request, Conversation $conversation, Message $message, Moderation $moderation): JsonResponse
     {
         Gate::authorize('view', $conversation);
         Gate::authorize('delete', $message);
 
-        $message->delete();
+        /** @var Member $member */
+        $member = $request->user();
+
+        if ($message->member_id === $member->id) {
+            $message->delete();
+        } else {
+            // Someone else's: a moderation action, with an optional reason for the Log.
+            $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+            $moderation->deleteMessage($member, $message, $request->input('reason'));
+        }
 
         self::broadcast(new MessageDeleted($conversation, $message->id));
 

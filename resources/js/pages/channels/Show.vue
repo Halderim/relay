@@ -5,7 +5,13 @@ import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelContro
 import ConversationView from '@/components/chat/ConversationView.vue';
 import { useTranslations } from '@/composables/useTranslations';
 import type { ConversationRef } from '@/lib/conversation';
-import type { AttachmentRules, Channel, Message } from '@/types';
+import type {
+    AttachmentRules,
+    Channel,
+    ListedMember,
+    Message,
+    ModerationRights,
+} from '@/types';
 
 defineProps<{
     conversation: ConversationRef;
@@ -14,12 +20,8 @@ defineProps<{
     canManage: boolean;
     canReact: boolean;
     canAttach: boolean;
-    members: {
-        id: number;
-        username: string;
-        display_name: string;
-        avatar?: string | null;
-    }[];
+    members: ListedMember[];
+    moderation: ModerationRights;
     attachmentRules: AttachmentRules;
     lastReadId: number;
     messages: { data: Message[] };
@@ -39,6 +41,7 @@ const { t } = useTranslations();
         :can-react="canReact"
         :can-attach="canAttach"
         :members="members"
+        :moderation="moderation"
         :attachment-rules="attachmentRules"
         :last-read-id="lastReadId"
         :messages="messages"

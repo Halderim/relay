@@ -10,7 +10,7 @@ use WeakMap;
 
 /**
  * The single place that answers "may this Member use this Permission here?", for
- * the whole Instance or one Channel, and "does Member A outrank Member B?". The
+ * the whole Instance or one Channel (a Ban or Timeout taking some away), and "does Member A outrank Member B?". The
  * Owner always may and always outranks everyone. The Vue client's controllers
  * and policies and the Admin Panel all ask through here (ADR 0002).
  */
@@ -33,6 +33,11 @@ class Authorisation
     {
         if ($member->isOwner()) {
             return true;
+        }
+
+        // A Ban takes everything; a Timeout takes what adds to conversations.
+        if ($member->isBanned() || ($member->isInTimeout() && self::takenByTimeout($permission))) {
+            return false;
         }
 
         $everyone = $this->everyone($member);
@@ -90,6 +95,11 @@ class Authorisation
     public function ranksAbove(Member $member, Role $role): bool
     {
         return $this->rank($member) > $role->rank;
+    }
+
+    public static function takenByTimeout(Permission $permission): bool
+    {
+        return in_array($permission, [Permission::PostMessages, Permission::AddReactions, Permission::AttachFiles], true);
     }
 
     private function everyone(Member $member): Role

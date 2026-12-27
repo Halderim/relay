@@ -8,6 +8,7 @@ use App\Http\Controllers\Chat\ConversationController;
 use App\Http\Controllers\Chat\DirectConversationController;
 use App\Http\Controllers\Chat\MemberSearchController;
 use App\Http\Controllers\Chat\MessageController;
+use App\Http\Controllers\Chat\ModerationController;
 use App\Http\Controllers\Chat\ReactionController;
 use App\Http\Controllers\Joining\InviteController;
 use App\Http\Controllers\Joining\JoinController;
@@ -100,6 +101,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('direct.messages.attachments.index');
     });
 
+    Route::post('members/{member}/timeout', [ModerationController::class, 'timeout'])->middleware('throttle:moderation')->name('members.timeout');
+    Route::post('members/{member}/ban', [ModerationController::class, 'ban'])->middleware('throttle:moderation')->name('members.ban');
     Route::get('members/search', MemberSearchController::class)->middleware('throttle:reactions')->name('members.search');
 
     // Signed and short-lived; the controller also checks that the viewer can see the Message.

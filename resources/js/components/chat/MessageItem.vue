@@ -17,6 +17,8 @@ const props = defineProps<{
     conversation: ConversationRef;
     canPost: boolean;
     canReact: boolean;
+    /** Whether the reader may delete this Message as a moderator. */
+    canModerate?: boolean;
 }>();
 
 const routes = computed(() => conversationRoutes(props.conversation));
@@ -103,15 +105,26 @@ function onEditKeydown(event: KeyboardEvent): void {
     }
 }
 
-const removal = useHttp<object, { id: number }>(
+const removal = useHttp<{ reason: string }, { id: number }>(
     'delete',
     () => routes.value.destroyMessage(props.message.id).url,
-    {},
+    { reason: '' },
 );
 
 async function destroy(): Promise<void> {
-    if (!window.confirm(t('chat.delete_message_confirm'))) {
-        return;
+    if (own.value) {
+        if (!window.confirm(t('chat.delete_message_confirm'))) {
+            return;
+        }
+    } else {
+        // Someone else's: the optional reason goes to the Moderation Log.
+        const reason = window.prompt(t('moderation.delete_reason_prompt'), '');
+
+        if (reason === null) {
+            return;
+        }
+
+        removal.reason = reason;
     }
 
     try {
@@ -302,7 +315,7 @@ const actionClass =
                 <span class="sr-only">{{ t('chat.edit') }}</span>
             </button>
             <button
-                v-if="own"
+                v-if="own || canModerate"
                 type="button"
                 :class="actionClass"
                 :title="t('chat.delete')"
