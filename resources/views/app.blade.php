@@ -30,6 +30,11 @@
             }
         </style>
 
+        {{-- The Instance's accent colour (App\Settings\Branding), before the page paints. --}}
+        @if ($themeCss = app(\App\Settings\Branding::class)->themeCss())
+            <style>{!! $themeCss !!}</style>
+        @endif
+
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -38,7 +43,7 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ app(\App\Settings\Settings::class)->string(\App\Settings\Setting::InstanceName) }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

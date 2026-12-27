@@ -9,6 +9,7 @@ use App\Models\DirectConversation;
 use App\Models\Invite;
 use App\Models\Member;
 use App\Models\Role;
+use App\Settings\Branding;
 use App\Settings\Setting;
 use App\Settings\Settings;
 use App\Translations\ClientTranslations;
@@ -52,6 +53,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'member' => $request->user(),
             ],
+            'locale' => app()->getLocale(),
+            'branding' => fn () => app(Branding::class)->forClient(),
             // Sent once per locale; the client keeps it across visits (see useTranslations).
             'translations' => Inertia::once(fn () => app(ClientTranslations::class)->forLocale(app()->getLocale()))
                 ->as('translations.'.app()->getLocale()),

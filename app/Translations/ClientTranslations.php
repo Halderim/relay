@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\File;
  */
 class ClientTranslations
 {
+    /** Laravel's own groups: validation and auth messages are rendered on the server. */
+    private const SERVER_ONLY = ['validation', 'auth', 'passwords', 'pagination'];
+
     /**
      * @return array<string, array<mixed>>
      */
@@ -29,6 +32,10 @@ class ClientTranslations
             }
 
             $group = $file->getFilenameWithoutExtension();
+
+            if (in_array($group, self::SERVER_ONLY, true)) {
+                continue;
+            }
             $lines = trans($group, [], $locale);
 
             if (is_array($lines)) {

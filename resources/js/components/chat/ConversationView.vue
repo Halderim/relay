@@ -88,7 +88,7 @@ function onDeleted(id: number): void {
     }
 }
 
-const { t } = useTranslations();
+const { t, locale } = useTranslations();
 const key = computed(() => conversationKey(props.conversation));
 
 const ranks = computed(
@@ -269,7 +269,7 @@ async function scrollToNewest(): Promise<void> {
                     {{
                         timeoutUntil
                             ? t('moderation.in_timeout_until', {
-                                  time: timeoutUntil.toLocaleString(),
+                                  time: timeoutUntil.toLocaleString(locale()),
                               })
                             : t('chat.cannot_post')
                     }}

@@ -2,10 +2,13 @@
 import type { HTMLAttributes } from "vue"
 import { MoreHorizontal } from "@lucide/vue"
 import { cn } from "@/lib/utils"
+import { useTranslations } from "@/composables/useTranslations"
 
 const props = defineProps<{
   class?: HTMLAttributes["class"]
 }>()
+
+const { t } = useTranslations()
 </script>
 
 <template>
@@ -18,6 +21,6 @@ const props = defineProps<{
     <slot>
       <MoreHorizontal class="size-4" />
     </slot>
-    <span class="sr-only">More</span>
+    <span class="sr-only">{{ t('chat.ui.more') }}</span>
   </span>
 </template>

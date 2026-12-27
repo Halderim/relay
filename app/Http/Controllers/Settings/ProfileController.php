@@ -8,6 +8,7 @@ use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Members\AccountDeletion;
 use App\Models\DataExport;
 use App\Models\Member;
+use App\Settings\Branding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,6 +38,8 @@ class ProfileController extends Controller
                 'expires_at' => $export->expiresAt()?->toIso8601String(),
             ],
             'exportKeepDays' => DataExport::KEEP_DAYS,
+            'languages' => Branding::languageNames(),
+            'defaultLanguage' => app(Branding::class)->defaultLocale(),
         ]);
     }
 

@@ -31,7 +31,7 @@ const emit = defineEmits<{
     reactions: [messageId: number, reactions: ReactionGroup[]];
 }>();
 
-const { t } = useTranslations();
+const { t, locale } = useTranslations();
 const page = usePage();
 
 const memberId = computed(() => page.props.auth.member.id);
@@ -60,7 +60,7 @@ const replyHidden = computed(() =>
 );
 
 const time = computed(() =>
-    new Date(props.message.created_at).toLocaleString(undefined, {
+    new Date(props.message.created_at).toLocaleString(locale(), {
         dateStyle: 'medium',
         timeStyle: 'short',
     }),

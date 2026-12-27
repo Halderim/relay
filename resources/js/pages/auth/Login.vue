@@ -12,11 +12,12 @@ import { store } from '@/routes/login';
 import { join } from '@/routes';
 import { request } from '@/routes/password';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
+import { useTranslations } from '@/composables/useTranslations';
 
 defineOptions({
     layout: {
-        title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        title: 'account.login.title',
+        description: 'account.login.description',
     },
 });
 
@@ -25,10 +26,12 @@ defineProps<{
     canResetPassword: boolean;
     joinPolicy: 'open' | 'invite_only' | 'approval';
 }>();
+
+const { t } = useTranslations();
 </script>
 
 <template>
-    <Head title="Log in" />
+    <Head :title="t('account.login.head')" />
 
     <div
         v-if="status"
@@ -47,7 +50,7 @@ defineProps<{
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="email">{{ t('account.email_address') }}</Label>
                 <Input
                     id="email"
                     type="email"
@@ -56,21 +59,21 @@ defineProps<{
                     v-focus
                     :tabindex="1"
                     autocomplete="email"
-                    placeholder="email@example.com"
+                    :placeholder="t('account.email_placeholder')"
                 />
                 <InputError :message="errors.email" />
             </div>
 
             <div class="grid gap-2">
                 <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
+                    <Label for="password">{{ t('account.password') }}</Label>
                     <TextLink
                         v-if="canResetPassword"
                         :href="request()"
                         class="text-sm"
                         :tabindex="5"
                     >
-                        Forgot your password?
+                        {{ t('account.login.forgot_password') }}
                     </TextLink>
                 </div>
                 <PasswordInput
@@ -79,7 +82,7 @@ defineProps<{
                     required
                     :tabindex="2"
                     autocomplete="current-password"
-                    placeholder="Password"
+                    :placeholder="t('account.password')"
                 />
                 <InputError :message="errors.password" />
             </div>
@@ -87,7 +90,7 @@ defineProps<{
             <div class="flex items-center justify-between">
                 <Label for="remember" class="flex items-center space-x-3">
                     <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
+                    <span>{{ t('account.login.remember') }}</span>
                 </Label>
             </div>
 
@@ -99,7 +102,7 @@ defineProps<{
                 data-test="login-button"
             >
                 <Spinner v-if="processing" />
-                Log in
+                {{ t('account.login.submit') }}
             </Button>
         </div>
 
@@ -107,9 +110,11 @@ defineProps<{
             v-if="joinPolicy !== 'invite_only'"
             class="text-center text-sm text-muted-foreground"
         >
-            Don't have an account?
+            {{ t('account.login.no_account') }}
             <TextLink :href="join()" :tabindex="6">{{
-                joinPolicy === 'open' ? 'Sign up' : 'Request to join'
+                joinPolicy === 'open'
+                    ? t('account.login.sign_up')
+                    : t('account.login.request_to_join')
             }}</TextLink>
         </div>
     </Form>

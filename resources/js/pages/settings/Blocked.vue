@@ -9,7 +9,7 @@ import { unblock } from '@/routes/members';
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Blocked Members', href: index() }],
+        breadcrumbs: [{ title: 'account.breadcrumbs.blocked', href: index() }],
     },
 });
 

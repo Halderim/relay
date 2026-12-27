@@ -5,6 +5,8 @@ namespace App\Providers\Filament;
 use App\Http\Middleware\LogOutBannedMembers;
 use App\Http\Middleware\RedirectToSetup;
 use App\Http\Middleware\RequireTwoFactorForAdministrators;
+use App\Http\Middleware\SetLocale;
+use App\Settings\Branding;
 use App\Settings\Setting;
 use App\Settings\Settings;
 use Filament\Http\Middleware\Authenticate;
@@ -35,9 +37,12 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName(fn (): string => app(Settings::class)->string(Setting::InstanceName))
-            ->colors([
-                'primary' => Color::Indigo,
+            // The accent colour, if one is set; the logo replaces the name in the top bar.
+            ->colors(fn (Branding $branding): array => [
+                'primary' => $branding->accentColor() === null ? Color::Indigo : Color::generateV3Palette($branding->accentColor()),
             ])
+            ->brandLogo(fn (Branding $branding): ?string => $branding->logoUrl())
+            ->brandLogoHeight('2rem')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
@@ -50,6 +55,7 @@ class AdminPanelProvider extends PanelProvider
                 StartSession::class,
                 AuthenticateSession::class,
                 LogOutBannedMembers::class,
+                SetLocale::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
                 SubstituteBindings::class,

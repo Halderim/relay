@@ -4,6 +4,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { useTranslations } from '@/composables/useTranslations';
 import { toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as blockedMembers } from '@/routes/blocked';
@@ -13,38 +14,39 @@ import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
     {
-        title: 'Profile',
+        title: 'account.settings.nav.profile',
         href: editProfile(),
     },
     {
-        title: 'Security',
+        title: 'account.settings.nav.security',
         href: editSecurity(),
     },
     {
-        title: 'Appearance',
+        title: 'account.settings.nav.appearance',
         href: editAppearance(),
     },
     {
-        title: 'Blocked Members',
+        title: 'account.settings.nav.blocked',
         href: blockedMembers(),
     },
 ];
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
+const { t } = useTranslations();
 </script>
 
 <template>
     <div class="px-4 py-6">
         <Heading
-            title="Settings"
-            description="Manage your profile and account settings"
+            :title="t('account.settings.title')"
+            :description="t('account.settings.description')"
         />
 
         <div class="flex flex-col lg:flex-row lg:space-x-12">
             <aside class="w-full max-w-xl lg:w-48">
                 <nav
                     class="flex flex-col space-y-1 space-x-0"
-                    aria-label="Settings"
+                    :aria-label="t('account.settings.title')"
                 >
                     <Button
                         v-for="item in sidebarNavItems"
@@ -58,7 +60,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                     >
                         <Link :href="item.href">
                             <component :is="item.icon" class="h-4 w-4" />
-                            {{ item.title }}
+                            {{ t(item.title) }}
                         </Link>
                     </Button>
                 </nav>

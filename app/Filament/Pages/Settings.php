@@ -9,10 +9,13 @@ use App\Joining\JoinPolicy;
 use App\Mail\MailSettings;
 use App\Mail\SmtpTester;
 use App\Models\Member;
+use App\Settings\Branding;
 use App\Settings\Setting;
 use App\Settings\Settings as InstanceSettings;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
@@ -92,6 +95,9 @@ class Settings extends Page
             Setting::AttachmentMaxSize->value => $settings->int(Setting::AttachmentMaxSize),
             Setting::AttachmentMaxFiles->value => $settings->int(Setting::AttachmentMaxFiles),
             Setting::AttachmentTypes->value => $settings->attachmentTypes(),
+            Setting::Logo->value => $settings->nullableString(Setting::Logo),
+            Setting::AccentColor->value => $settings->nullableString(Setting::AccentColor),
+            Setting::DefaultLanguage->value => $settings->string(Setting::DefaultLanguage),
         ]);
     }
 
@@ -113,6 +119,33 @@ class Settings extends Page
                         ->rules(Setting::IdleAfterMinutes->rules())
                         ->required(),
                 ]),
+                Section::make(__('admin.settings.branding'))
+                    ->description(__('admin.settings.branding_help'))
+                    ->columns(2)
+                    ->schema([
+                        FileUpload::make(Setting::Logo->value)
+                            ->label(__(Setting::Logo->label()))
+                            ->helperText(__('admin.settings.logo_help'))
+                            ->disk(Branding::LOGO_DISK)
+                            ->directory('branding')
+                            ->visibility('private')
+                            ->image()
+                            // No SVG: it could carry scripts, and the logo is served from this site.
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
+                            ->maxSize(1024),
+                        ColorPicker::make(Setting::AccentColor->value)
+                            ->label(__(Setting::AccentColor->label()))
+                            ->helperText(__('admin.settings.accent_color_help'))
+                            ->hex()
+                            ->rules(Setting::AccentColor->rules()),
+                        Select::make(Setting::DefaultLanguage->value)
+                            ->label(__(Setting::DefaultLanguage->label()))
+                            ->helperText(__('admin.settings.default_language_help'))
+                            ->options(Branding::languageNames())
+                            ->rules(Setting::DefaultLanguage->rules())
+                            ->selectablePlaceholder(false)
+                            ->required(),
+                    ]),
                 Section::make(__('admin.settings.security'))->schema([
                     Toggle::make(Setting::RequireAdminTwoFactor->value)
                         ->label(__(Setting::RequireAdminTwoFactor->label()))
@@ -299,6 +332,8 @@ class Settings extends Page
                 ->all();
         }
 
+        $oldLogo = $settings->nullableString(Setting::Logo);
+
         try {
             $settings->setMany($state);
         } catch (ValidationException $exception) {
@@ -306,6 +341,11 @@ class Settings extends Page
             throw ValidationException::withMessages(
                 collect($exception->errors())->mapWithKeys(fn (array $messages, string $key): array => ['data.'.$key => $messages])->all(),
             );
+        }
+
+        // A replaced or removed logo's file goes (ADR 0004 keeps nothing unused).
+        if ($oldLogo !== null && $oldLogo !== ($state[Setting::Logo->value] ?? null)) {
+            app(Branding::class)->deleteLogoFile($oldLogo);
         }
 
         $mail->apply(app('mail.manager'));

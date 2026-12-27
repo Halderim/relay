@@ -22,7 +22,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Profile settings',
+                title: 'account.breadcrumbs.profile',
                 href: edit(),
             },
         ],
@@ -34,6 +34,10 @@ defineProps<{
     isOwner: boolean;
     dataExport: DataExportState;
     exportKeepDays: number;
+    /** Language codes and each language in its own name. */
+    languages: Record<string, string>;
+    /** The Instance's default language, used while the Member hasn't chosen one. */
+    defaultLanguage: string;
 }>();
 
 const page = usePage();
@@ -77,14 +81,14 @@ function removeAvatar(): void {
 </script>
 
 <template>
-    <Head title="Profile settings" />
+    <Head :title="t('account.profile.title')" />
 
-    <h1 class="sr-only">Profile settings</h1>
+    <h1 class="sr-only">{{ t('account.profile.title') }}</h1>
 
     <div class="flex flex-col space-y-6">
         <Heading
             variant="small"
-            title="Profile"
+            :title="t('account.profile.heading')"
             :description="t('members.profile_description')"
         />
 
@@ -172,7 +176,7 @@ function removeAvatar(): void {
             </div>
 
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="email">{{ t('account.email_address') }}</Label>
                 <Input
                     id="email"
                     type="email"
@@ -181,20 +185,49 @@ function removeAvatar(): void {
                     :default-value="member.email"
                     required
                     autocomplete="username"
-                    placeholder="Email address"
+                    :placeholder="t('account.email_address')"
                 />
                 <InputError class="mt-2" :message="errors.email" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="locale">{{ t('account.profile.language') }}</Label>
+                <select
+                    id="locale"
+                    name="locale"
+                    class="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                    <option value="" :selected="!member.locale">
+                        {{
+                            t('account.profile.language_default', {
+                                language: languages[defaultLanguage],
+                            })
+                        }}
+                    </option>
+                    <option
+                        v-for="(name, code) in languages"
+                        :key="code"
+                        :value="code"
+                        :selected="member.locale === code"
+                    >
+                        {{ name }}
+                    </option>
+                </select>
+                <p class="text-sm text-muted-foreground">
+                    {{ t('account.profile.language_hint') }}
+                </p>
+                <InputError class="mt-2" :message="errors.locale" />
+            </div>
+
             <div v-if="page.props.mustVerifyEmail && !member.email_verified_at">
                 <p class="-mt-4 text-sm text-muted-foreground">
-                    Your email address is unverified.
+                    {{ t('account.profile.unverified') }}
                     <Link
                         :href="send()"
                         as="button"
                         class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
                     >
-                        Click here to re-send the verification email.
+                        {{ t('account.profile.resend') }}
                     </Link>
                 </p>
 
@@ -202,13 +235,15 @@ function removeAvatar(): void {
                     v-if="page.props.status === 'verification-link-sent'"
                     class="mt-2 text-sm font-medium text-green-600"
                 >
-                    A new verification link has been sent to your email address.
+                    {{ t('account.profile.link_sent') }}
                 </div>
             </div>
 
             <div class="flex items-center gap-4">
-                <Button :disabled="processing" data-test="update-profile-button"
-                    >Save</Button
+                <Button
+                    :disabled="processing"
+                    data-test="update-profile-button"
+                    >{{ t('account.save') }}</Button
                 >
             </div>
         </Form>

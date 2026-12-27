@@ -28,7 +28,7 @@ defineProps<{
     maxUsesOptions: number[];
 }>();
 
-const { t } = useTranslations();
+const { t, locale } = useTranslations();
 
 const form = useForm<{ expires_in: number | null; max_uses: number | null }>({
     expires_in: 10080,
@@ -55,7 +55,7 @@ function revoke(invite: Invite): void {
 function formatDate(value: string | null): string {
     return value === null
         ? t('joining.never')
-        : new Date(value).toLocaleString(undefined, {
+        : new Date(value).toLocaleString(locale(), {
               dateStyle: 'medium',
               timeStyle: 'short',
           });

@@ -9,6 +9,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import MemberInfo from '@/components/MemberInfo.vue';
+import { useTranslations } from '@/composables/useTranslations';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { Member } from '@/types';
@@ -24,6 +25,7 @@ const handleLogout = () => {
 defineProps<Props>();
 
 const page = usePage();
+const { t } = useTranslations();
 </script>
 
 <template>
@@ -37,7 +39,7 @@ const page = usePage();
         <DropdownMenuItem :as-child="true">
             <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
                 <Settings class="mr-2 h-4 w-4" />
-                Settings
+                {{ t('chat.nav.settings') }}
             </Link>
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -49,7 +51,7 @@ const page = usePage();
                 :href="InviteController.index()"
             >
                 <UserPlus class="mr-2 h-4 w-4" />
-                Invites
+                {{ t('joining.invites') }}
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>
@@ -63,7 +65,7 @@ const page = usePage();
             data-test="logout-button"
         >
             <LogOut class="mr-2 h-4 w-4" />
-            Log out
+            {{ t('chat.nav.log_out') }}
         </Link>
     </DropdownMenuItem>
 </template>
