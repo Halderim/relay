@@ -2,6 +2,7 @@
 
 use App\Events\DataExportReady;
 use App\Jobs\ExportMemberData;
+use App\Members\DataExportStatus;
 use App\Models\Attachment;
 use App\Models\Channel;
 use App\Models\DataExport;
@@ -38,7 +39,7 @@ test('asking for an export queues it once', function () {
     $this->post(route('exports.store'));
 
     Queue::assertPushed(ExportMemberData::class, 1);
-    expect(DataExport::query()->sole()->status)->toBe(DataExport::PENDING);
+    expect(DataExport::query()->sole()->status)->toBe(DataExportStatus::Pending);
     $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('dataExport.status', 'pending'));
 });
 
@@ -84,17 +85,17 @@ test('the finished export is offered through a signed link, to its Member only',
 });
 
 test('a failed export says so', function () {
-    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::PENDING]);
+    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Pending]);
 
     (new ExportMemberData($export->id))->failed(new RuntimeException('disk full'));
 
-    expect($export->fresh()->status)->toBe(DataExport::FAILED);
+    expect($export->fresh()->status)->toBe(DataExportStatus::Failed);
 });
 
 test('expired exports and their files are erased daily', function () {
     Storage::disk(DataExport::DISK)->put('exports/old.json', '{}');
-    $old = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::READY, 'path' => 'exports/old.json', 'completed_at' => now()->subDays(DataExport::KEEP_DAYS + 1)]);
-    $fresh = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::READY, 'path' => 'exports/new.json', 'completed_at' => now()]);
+    $old = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/old.json', 'completed_at' => now()->subDays(DataExport::KEEP_DAYS + 1)]);
+    $fresh = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/new.json', 'completed_at' => now()]);
 
     $this->artisan('exports:prune')->assertSuccessful();
 

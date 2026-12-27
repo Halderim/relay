@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\ExportMemberData;
+use App\Members\DataExportStatus;
 use App\Models\DataExport;
 use App\Models\Member;
 use Illuminate\Http\RedirectResponse;
@@ -22,12 +23,12 @@ class DataExportController extends Controller
         /** @var Member $member */
         $member = $request->user();
 
-        $pending = DataExport::query()->where('member_id', $member->id)->where('status', DataExport::PENDING)->exists();
+        $pending = DataExport::query()->where('member_id', $member->id)->where('status', DataExportStatus::Pending)->exists();
 
         if (! $pending) {
             $export = new DataExport;
             $export->member_id = $member->id;
-            $export->status = DataExport::PENDING;
+            $export->status = DataExportStatus::Pending;
             $export->save();
 
             ExportMemberData::dispatch($export->id);
@@ -44,7 +45,7 @@ class DataExportController extends Controller
     public function show(Request $request, DataExport $export): StreamedResponse
     {
         abort_unless($export->member_id === $request->user()?->getAuthIdentifier(), 404);
-        abort_unless($export->status === DataExport::READY && $export->path !== null, 404);
+        abort_unless($export->status === DataExportStatus::Ready && $export->path !== null, 404);
 
         /** @var Member $member */
         $member = $request->user();

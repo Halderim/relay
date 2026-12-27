@@ -2,6 +2,7 @@
 
 namespace App\Chat;
 
+use App\Models\Member;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -36,4 +37,14 @@ interface Conversation
      * @return array{type: string, id: int}
      */
     public function reference(): array;
+
+    /**
+     * Its page, or the page scrolled to one Message.
+     */
+    public function url(?int $focusMessageId = null): string;
+
+    /**
+     * Its name as the Member sees it: "#general", or the other participants' names.
+     */
+    public function titleFor(Member $viewer): string;
 }

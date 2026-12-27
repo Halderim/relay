@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Chat;
 
 use App\Chat\Conversation;
+use App\Chat\LiveUpdates;
 use App\Events\ReactionAdded;
 use App\Events\ReactionRemoved;
 use App\Http\Controllers\Controller;
@@ -45,7 +46,7 @@ class ReactionController extends Controller
         ]));
 
         if ($reaction->wasRecentlyCreated) {
-            MessageController::broadcast(new ReactionAdded($conversation, $message->id, $member->id, $emoji));
+            LiveUpdates::send(new ReactionAdded($conversation, $message->id, $member->id, $emoji));
         }
 
         return $this->reactions($message);
@@ -65,7 +66,7 @@ class ReactionController extends Controller
         $deleted = $message->reactions()->where('member_id', $member->id)->where('emoji', $emoji)->delete();
 
         if ($deleted > 0) {
-            MessageController::broadcast(new ReactionRemoved($conversation, $message->id, $member->id, $emoji));
+            LiveUpdates::send(new ReactionRemoved($conversation, $message->id, $member->id, $emoji));
         }
 
         return $this->reactions($message);

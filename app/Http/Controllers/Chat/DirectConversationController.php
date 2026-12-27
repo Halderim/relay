@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Chat;
 
 use App\Access\AccessChanges;
 use App\Chat\ConversationPage;
+use App\Chat\LiveUpdates;
 use App\Events\DirectConversationJoined;
 use App\Events\ParticipantsChanged;
 use App\Http\Controllers\Controller;
@@ -69,7 +70,7 @@ class DirectConversationController extends Controller
             return $conversation;
         });
 
-        MessageController::broadcast(new DirectConversationJoined($others->reject(fn (Member $m): bool => $m->id === $starter->id)->pluck('id')->all(), $conversation->id));
+        LiveUpdates::send(new DirectConversationJoined($others->reject(fn (Member $m): bool => $m->id === $starter->id)->pluck('id')->all(), $conversation->id));
 
         return to_route('direct.show', $conversation);
     }
@@ -108,8 +109,8 @@ class DirectConversationController extends Controller
         });
 
         $current = $conversation->participants()->pluck('members.id');
-        MessageController::broadcast(new DirectConversationJoined($added->pluck('id')->intersect($current)->values()->all(), $conversation->id));
-        MessageController::broadcast(new ParticipantsChanged($conversation));
+        LiveUpdates::send(new DirectConversationJoined($added->pluck('id')->intersect($current)->values()->all(), $conversation->id));
+        LiveUpdates::send(new ParticipantsChanged($conversation));
 
         return to_route('direct.show', $conversation);
     }
@@ -133,7 +134,7 @@ class DirectConversationController extends Controller
         if (! $conversation->participants()->exists()) {
             $conversation->delete();
         } else {
-            MessageController::broadcast(new ParticipantsChanged($conversation));
+            LiveUpdates::send(new ParticipantsChanged($conversation));
         }
 
         return to_route('dashboard');

@@ -102,6 +102,13 @@ class DirectConversation extends Model implements Conversation
         return ['type' => 'direct', 'id' => $this->id];
     }
 
+    public function url(?int $focusMessageId = null): string
+    {
+        return $focusMessageId === null
+            ? route('direct.show', $this)
+            : route('direct.show', [$this, 'message' => $focusMessageId]).'#message-'.$focusMessageId;
+    }
+
     /**
      * @return array<string, string>
      */

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Chat;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MessageResource;
 use App\Models\Channel;
-use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
 use Illuminate\Http\Request;
@@ -84,7 +83,6 @@ class SearchController extends Controller
     private function result(Message $message, Member $member): array
     {
         $conversation = $message->conversation();
-        $routeName = $conversation instanceof Channel ? 'channels.show' : 'direct.show';
 
         return [
             'id' => $message->id,
@@ -93,13 +91,9 @@ class SearchController extends Controller
             'created_at' => $message->created_at?->toIso8601String(),
             'conversation' => [
                 ...$conversation->reference(),
-                'name' => match (true) {
-                    $conversation instanceof Channel => '#'.$conversation->name,
-                    $conversation instanceof DirectConversation => $conversation->titleFor($member),
-                    default => '',
-                },
+                'name' => $conversation->titleFor($member),
             ],
-            'url' => route($routeName, [$conversation->reference()['id'], 'message' => $message->id]).'#message-'.$message->id,
+            'url' => $conversation->url($message->id),
         ];
     }
 }

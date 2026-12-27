@@ -18,6 +18,8 @@ use LogicException;
  */
 class AccountDeletion
 {
+    public function __construct(private readonly Sessions $sessions) {}
+
     public function delete(Member $member, bool $keepMessages = true): void
     {
         if ($member->isOwner()) {
@@ -38,12 +40,7 @@ class AccountDeletion
 
             DataExport::query()->where('member_id', $member->id)->each(fn (DataExport $export) => $export->delete());
 
-            if (config('session.driver') === 'database') {
-                DB::connection(config('session.connection'))
-                    ->table((string) config('session.table', 'sessions'))
-                    ->where('user_id', $member->id)
-                    ->delete();
-            }
+            $this->sessions->end($member->id);
 
             // The database keeps the remaining Messages under no author (the
             // Deleted Member) and drops Roles, Reactions, read markers, Blocks,
