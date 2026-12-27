@@ -106,3 +106,8 @@ test('Setup is locked once it has been completed', function () {
     $this->post(route('login.store'), ['email' => 'intruder@example.com', 'password' => 'password']);
     $this->assertGuest();
 });
+
+test('the web app manifest is served before Setup, where the browser asks for it', function () {
+    $this->get('/manifest.webmanifest')->assertOk()->assertJsonPath('name', 'Chat');
+    $this->get(route('dashboard'))->assertRedirect(route('setup'));
+});

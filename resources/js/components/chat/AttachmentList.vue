@@ -97,7 +97,7 @@ function onImageError(attachment: Attachment): void {
                         aspectRatio: `${image.width} / ${image.height}`,
                     }"
                     loading="lazy"
-                    class="block h-auto max-h-80 w-auto max-w-80 object-contain"
+                    class="block h-auto max-h-80 w-auto max-w-full object-contain sm:max-w-80"
                     @error="onImageError(image)"
                 />
             </a>

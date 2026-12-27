@@ -19,7 +19,8 @@ class RedirectToSetup
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->routeIs('setup', 'setup.*') && ! $this->setup->isComplete()) {
+        // The manifest is fetched by the browser on the Setup page itself.
+        if (! $request->routeIs('setup', 'setup.*', 'manifest') && ! $this->setup->isComplete()) {
             return redirect()->route('setup');
         }
 

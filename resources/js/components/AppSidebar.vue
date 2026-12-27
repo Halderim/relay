@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
+import { onUnmounted } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import ChannelNav from '@/components/chat/ChannelNav.vue';
 import NavMember from '@/components/NavMember.vue';
@@ -11,8 +12,13 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+
+// On a phone the sidebar is a drawer: picking a Channel or page closes it.
+const { setOpenMobile } = useSidebar();
+onUnmounted(router.on('navigate', () => setOpenMobile(false)));
 </script>
 
 <template>

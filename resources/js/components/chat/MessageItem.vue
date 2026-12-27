@@ -200,7 +200,8 @@ const actionClass =
     <article
         v-else
         :id="`message-${message.id}`"
-        class="group relative px-4 py-1.5 transition-colors hover:bg-muted/40"
+        class="group relative px-4 py-1.5 transition-colors outline-none focus-within:bg-muted/40 hover:bg-muted/40"
+        tabindex="-1"
         :class="{
             'border-l-2 border-amber-500 bg-amber-500/10 hover:bg-amber-500/15':
                 mentionsMe,

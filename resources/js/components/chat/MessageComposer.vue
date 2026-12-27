@@ -260,7 +260,7 @@ function onKeydown(event: KeyboardEvent): void {
                 v-model="form.body"
                 rows="1"
                 maxlength="4000"
-                class="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                class="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
                 :placeholder="placeholder"
                 :aria-describedby="`composer-hint-${conversation.type}-${conversation.id}`"
                 v-focus
