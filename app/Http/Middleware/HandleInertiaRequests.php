@@ -51,6 +51,11 @@ class HandleInertiaRequests extends Middleware
             // Sent once per locale; the client keeps it across visits (see useTranslations).
             'translations' => Inertia::once(fn () => app(ClientTranslations::class)->forLocale(app()->getLocale()))
                 ->as('translations.'.app()->getLocale()),
+            // The client connects to Reverb through this site's own host (nginx forwards /app),
+            // so the public app key is all it needs, and it is read at runtime, not at build time.
+            'reverb' => fn () => $request->user() === null ? null : [
+                'key' => config('broadcasting.connections.reverb.key'),
+            ],
             'sidebar' => fn () => $this->sidebar($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

@@ -23,6 +23,8 @@ declare module '@inertiajs/core' {
             auth: Auth;
             translations: Translations;
             /** Null for guests. */
+            reverb: { key: string } | null;
+            /** Null for guests. */
             sidebar: Sidebar | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
