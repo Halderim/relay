@@ -3,15 +3,17 @@ import { usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useTranslations } from '@/composables/useTranslations';
+import { broadcastName } from '@/lib/conversation';
+import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import type { Typist } from '@/lib/typing';
 import { stillTyping, TYPING_TIMEOUT_MS, typingText } from '@/lib/typing';
 
 /**
- * "Ada is typing…" for the open Channel. Each typing event keeps a Member
+ * "Ada is typing…" for the open Conversation. Each typing event keeps a Member
  * listed for a few seconds; their Message arriving ends it at once.
  */
-const props = defineProps<{ channelId: number }>();
+const props = defineProps<{ conversation: ConversationRef }>();
 
 const page = usePage();
 const { t } = useTranslations();
@@ -33,7 +35,7 @@ const text = computed(() =>
 
 if (page.props.reverb) {
     ensureEcho(page.props.reverb.key);
-    const channel = `channels.${props.channelId}`;
+    const channel = broadcastName(props.conversation);
 
     useEcho<{ member: { id: number; display_name: string } }>(
         channel,

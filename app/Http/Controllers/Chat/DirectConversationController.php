@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers\Chat;
+
+use App\Chat\ConversationPage;
+use App\Events\DirectConversationJoined;
+use App\Events\ParticipantsChanged;
+use App\Http\Controllers\Controller;
+use App\Models\DirectConversation;
+use App\Models\Member;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class DirectConversationController extends Controller
+{
+    public function show(Request $request, DirectConversation $conversation, ConversationPage $page): Response
+    {
+        Gate::authorize('view', $conversation);
+
+        /** @var Member $member */
+        $member = $request->user();
+        $conversation->load('participants');
+
+        return Inertia::render('direct/Show', [
+            ...$page->props($conversation, $member),
+            'direct' => [
+                'id' => $conversation->id,
+                'title' => $conversation->titleFor($member),
+            ],
+            'canAddParticipants' => $conversation->participants->count() < DirectConversation::MAX_PARTICIPANTS,
+            'maxParticipants' => DirectConversation::MAX_PARTICIPANTS,
+        ]);
+    }
+
+    /**
+     * Start a Direct Conversation with one or more Members. With exactly one other
+     * Member, an existing conversation of just the two of them is reused.
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('create', DirectConversation::class);
+
+        /** @var Member $starter */
+        $starter = $request->user();
+        $others = $this->members($request, $starter, DirectConversation::MAX_PARTICIPANTS - 1);
+
+        if ($others->count() === 1 && ($existing = $this->pairWith($starter, $others->first())) !== null) {
+            return to_route('direct.show', $existing);
+        }
+
+        $conversation = DB::transaction(function () use ($starter, $others): DirectConversation {
+            $conversation = DirectConversation::query()->forceCreate(['last_message_at' => now()]);
+            $conversation->participants()->attach(
+                $others->push($starter)->mapWithKeys(fn (Member $member): array => [$member->id => ['joined_at' => now()]])->all(),
+            );
+
+            return $conversation;
+        });
+
+        MessageController::broadcast(new DirectConversationJoined($others->reject(fn (Member $m): bool => $m->id === $starter->id)->pluck('id')->all(), $conversation->id));
+
+        return to_route('direct.show', $conversation);
+    }
+
+    /**
+     * Any participant adds others, as long as the conversation stays within ten.
+     */
+    public function addParticipants(Request $request, DirectConversation $conversation): RedirectResponse
+    {
+        Gate::authorize('view', $conversation);
+        Gate::authorize('addParticipants', $conversation);
+
+        /** @var Member $member */
+        $member = $request->user();
+        $added = $this->members($request, $member, DirectConversation::MAX_PARTICIPANTS);
+
+        DB::transaction(function () use ($conversation, $added): void {
+            // Locked, so two participants adding at once can't pass ten together.
+            DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
+            $current = $conversation->participants()->pluck('members.id');
+            $new = $added->reject(fn (Member $m): bool => $current->contains($m->id));
+
+            if ($current->count() + $new->count() > DirectConversation::MAX_PARTICIPANTS) {
+                throw ValidationException::withMessages([
+                    'member_ids' => __('chat.direct_too_many', ['max' => DirectConversation::MAX_PARTICIPANTS]),
+                ]);
+            }
+
+            $conversation->participants()->attach($new->mapWithKeys(fn (Member $m): array => [$m->id => ['joined_at' => now()]])->all());
+        });
+
+        $current = $conversation->participants()->pluck('members.id');
+        MessageController::broadcast(new DirectConversationJoined($added->pluck('id')->intersect($current)->values()->all(), $conversation->id));
+        MessageController::broadcast(new ParticipantsChanged($conversation));
+
+        return to_route('direct.show', $conversation);
+    }
+
+    /**
+     * Leave for good. The last one out erases the conversation (ADR 0004).
+     */
+    public function leave(Request $request, DirectConversation $conversation): RedirectResponse
+    {
+        Gate::authorize('view', $conversation);
+        Gate::authorize('leave', $conversation);
+
+        /** @var Member $member */
+        $member = $request->user();
+        $conversation->participants()->detach($member->id);
+        DB::table('read_markers')->where('member_id', $member->id)->where('direct_conversation_id', $conversation->id)->delete();
+
+        if (! $conversation->participants()->exists()) {
+            $conversation->delete();
+        } else {
+            MessageController::broadcast(new ParticipantsChanged($conversation));
+        }
+
+        return to_route('dashboard');
+    }
+
+    /**
+     * The Members named in member_ids, without the acting one.
+     *
+     * @return Collection<int, Member>
+     */
+    private function members(Request $request, Member $actor, int $max): Collection
+    {
+        $request->validate([
+            'member_ids' => ['required', 'array', 'min:1', 'max:'.$max],
+            'member_ids.*' => ['integer', 'distinct', Rule::exists('members', 'id'), Rule::notIn([$actor->id])],
+        ], [
+            'member_ids.max' => __('chat.direct_too_many', ['max' => DirectConversation::MAX_PARTICIPANTS]),
+        ], ['member_ids' => __('chat.direct_members')]);
+
+        return Member::query()->whereKey($request->input('member_ids'))->get()->toBase();
+    }
+
+    /**
+     * The conversation of exactly these two Members, if there is one.
+     */
+    private function pairWith(Member $one, Member $other): ?DirectConversation
+    {
+        return DirectConversation::query()
+            ->whereHas('participants', fn ($query) => $query->whereKey($one->id))
+            ->whereHas('participants', fn ($query) => $query->whereKey($other->id))
+            ->has('participants', '=', 2)
+            ->first();
+    }
+}

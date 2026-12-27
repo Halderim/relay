@@ -9,12 +9,31 @@ export type SidebarCategory = {
     channels: SidebarChannel[];
 };
 
+export type SidebarDirectConversation = {
+    id: number;
+    /** The other participants' names. */
+    title: string;
+    /** Everyone but oneself. */
+    participants: {
+        id: number;
+        display_name: string;
+        avatar?: string | null;
+    }[];
+};
+
 export type UnreadCount = { unread: number; mentions: number };
 
 export type Sidebar = {
     categories: SidebarCategory[];
     /** Keyed by Channel id; only Channels with something unread. */
     unread: Record<string, UnreadCount>;
+    /** Newest activity first. */
+    directConversations: SidebarDirectConversation[];
+    /** Keyed by Direct Conversation id; only those with something unread. */
+    directUnread: Record<string, UnreadCount>;
+    canStartDirect: boolean;
+    /** Oneself included. */
+    directMaxParticipants: number;
     /** One's own Username, Role ids and Role Mention names, Everyone included. */
     mentionables: { username: string; roleIds: number[]; roleNames: string[] };
     canManageChannels: boolean;

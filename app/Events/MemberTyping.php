@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Chat\Conversation;
 use App\Models\Member;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -17,13 +18,13 @@ class MemberTyping implements ShouldBroadcastNow
     use Dispatchable;
 
     public function __construct(
-        public readonly int $channelId,
+        public readonly Conversation $conversation,
         public readonly Member $member,
     ) {}
 
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel('channels.'.$this->channelId);
+        return new PrivateChannel($this->conversation->broadcastName());
     }
 
     public function broadcastAs(): string

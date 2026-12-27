@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Chat;
+
+use App\Http\Controllers\Chat\ChannelController;
+use App\Http\Resources\MessageResource;
+use App\Models\Member;
+use App\Models\Message;
+use App\Settings\Setting;
+use App\Settings\Settings;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+
+/**
+ * What every Conversation page gets, Channel or Direct Conversation: the
+ * history, the reader's Permissions, the upload limits, the member list, and
+ * the read marker. Opening the page counts as reading everything in it.
+ */
+class ConversationPage
+{
+    public function __construct(
+        private readonly Unread $unread,
+        private readonly Settings $settings,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function props(Conversation $conversation, Member $reader): array
+    {
+        // Where the Member had read up to, for the "new" divider.
+        $lastRead = $this->unread->lastRead($reader, $conversation);
+        $newest = (int) $conversation->messages()->max('id');
+
+        if ($newest > 0) {
+            $this->unread->markRead($reader, $conversation, $newest);
+        }
+
+        return [
+            'conversation' => $conversation->reference(),
+            'lastReadId' => $lastRead,
+            'canPost' => Gate::allows('post', $conversation),
+            'canReact' => Gate::allows('react', $conversation),
+            'canAttach' => Gate::allows('attach', $conversation),
+            // Everyone who can read it, for the member list; who is online comes live.
+            'members' => fn () => $this->unread->viewers($conversation)
+                ->sortBy(fn (Member $viewer): string => mb_strtolower($viewer->display_name))
+                ->map(fn (Member $viewer): array => $viewer->only(['id', 'username', 'display_name', 'avatar']))
+                ->values()
+                ->all(),
+            // The limits uploads are checked against, so the client can tell before sending.
+            'attachmentRules' => [
+                'maxSize' => $this->settings->int(Setting::AttachmentMaxSize) * 1024 * 1024,
+                'maxFiles' => $this->settings->int(Setting::AttachmentMaxFiles),
+                'types' => $this->settings->attachmentTypes(),
+            ],
+            // Newest first. The client shows each page reversed, and older pages
+            // are appended as the Member scrolls up (InfiniteScroll in reverse mode).
+            'messages' => Inertia::scroll(fn () => MessageResource::collection(
+                $conversation->messages()
+                    ->with(Message::displayRelations())
+                    ->orderByDesc('id')
+                    ->cursorPaginate(ChannelController::HISTORY_PAGE_SIZE)
+            )),
+        ];
+    }
+}

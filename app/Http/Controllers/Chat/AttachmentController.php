@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Chat;
 
 use App\Attachments\Attachments;
 use App\Attachments\AttachmentStorage;
+use App\Chat\Conversation;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AttachmentResource;
 use App\Models\Attachment;
-use App\Models\Channel;
 use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +23,7 @@ class AttachmentController extends Controller
      */
     public function show(Request $request, Attachment $attachment, AttachmentStorage $storage): StreamedResponse
     {
-        Gate::authorize('view', $attachment->message->channel);
+        Gate::authorize('view', $attachment->message->conversation());
 
         $thumbnail = $request->boolean('thumbnail') && $attachment->thumbnail_path !== null;
         $inline = $thumbnail || $attachment->isImage();
@@ -42,9 +42,9 @@ class AttachmentController extends Controller
     /**
      * Fresh signed URLs for a Message's Attachments, once those on the page have expired.
      */
-    public function index(Channel $channel, Message $message): JsonResponse
+    public function index(Conversation $conversation, Message $message): JsonResponse
     {
-        Gate::authorize('view', $channel);
+        Gate::authorize('view', $conversation);
 
         return response()->json([
             'attachments' => AttachmentResource::collection($message->attachments)->resolve(),

@@ -2,28 +2,25 @@
 
 namespace App\Http\Requests\Chat;
 
-use App\Models\Channel;
+use App\Chat\Conversation;
 use App\Settings\Setting;
 use App\Settings\Settings;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class StoreMessageRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $channel = $this->route('channel');
+        $conversation = $this->conversation();
 
-        if (! $channel instanceof Channel) {
-            return false;
-        }
+        // A Conversation the Member can't see is not found; one they can see but not post in is forbidden.
+        Gate::authorize('view', $conversation);
 
-        // A Channel the Member can't see is not found; one they can see but not post in is forbidden.
-        Gate::authorize('view', $channel);
-
-        return Gate::allows('post', $channel)
-            && (! $this->hasFile('files') || Gate::allows('attach', $channel));
+        return Gate::allows('post', $conversation)
+            && (! $this->hasFile('files') || Gate::allows('attach', $conversation));
     }
 
     /**
@@ -31,8 +28,7 @@ class StoreMessageRequest extends FormRequest
      */
     public function rules(): array
     {
-        /** @var Channel $channel */
-        $channel = $this->route('channel');
+        $conversation = $this->conversation();
 
         $settings = app(Settings::class);
 
@@ -46,9 +42,23 @@ class StoreMessageRequest extends FormRequest
                 'max:'.($settings->int(Setting::AttachmentMaxSize) * 1024),
                 'extensions:'.implode(',', $settings->attachmentTypes()),
             ],
-            // A Reply answers an earlier Message of the same Channel.
-            'reply_to_id' => ['nullable', 'integer', Rule::exists('messages', 'id')->where('channel_id', $channel->id)],
+            // A Reply answers an earlier Message of the same Conversation.
+            'reply_to_id' => ['nullable', 'integer', Rule::exists('messages', 'id')->where($conversation->foreignKeyColumn(), $conversation->reference()['id'])],
         ];
+    }
+
+    /**
+     * The Channel or Direct Conversation posted in.
+     */
+    public function conversation(): Conversation
+    {
+        $conversation = $this->route('channel') ?? $this->route('conversation');
+
+        if (! $conversation instanceof Conversation) {
+            throw new NotFoundHttpException;
+        }
+
+        return $conversation;
     }
 
     /**

@@ -291,9 +291,10 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
         f"/channels/{channel_id}",
     )
     activity = receive(socket, "unread.updated")
-    assert activity["channel_id"] == channel_id, f"unread update for {activity!r}"
+    assert (activity["type"], activity["id"]) == ("channel", channel_id), f"unread update for {activity!r}"
     mention = receive(socket, "mention.received")
-    assert mention["channel_id"] == channel_id and mention["author"] == "Second", f"received {mention!r}"
+    assert (mention["type"], mention["id"]) == ("channel", channel_id), f"received {mention!r}"
+    assert mention["author"] == "Second", f"received {mention!r}"
 
     # Presence: both join; the other sees the Owner arrive and their idle whisper.
     with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=false", open_timeout=15) as other_socket:
@@ -316,4 +317,22 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
         typing = receive(socket, "typing")
         assert typing["member"]["display_name"] == "Second", f"typing {typing!r}"
 
-print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence and typing over the WebSocket.")
+    # A Direct Conversation: the other starts one, the Owner is told, subscribes to
+    # its private channel and gets the Message live, with an excerpt for the notification.
+    location = expect_redirect(request("POST", "/direct", form={"member_ids[]": owner_id}, as_=other))
+    direct_id = int(location.rstrip("/").rsplit("/", 1)[1])
+    joined = receive(socket, "direct.joined")
+    assert joined["id"] == direct_id, f"direct.joined {joined!r}"
+    subscribe(socket, socket_id, f"private-direct.{direct_id}")
+    expect_redirect(
+        request("POST", f"/direct/{direct_id}/messages", form={"body": "just us"}, as_=other),
+        f"/direct/{direct_id}",
+    )
+    posted = receive(socket, "message.posted")
+    assert posted["message"]["body"] == "just us", f"direct message {posted!r}"
+    activity = receive(socket, "unread.updated")
+    assert (activity["type"], activity["id"], activity["excerpt"]) == ("direct", direct_id, "just us"), f"{activity!r}"
+    status, _, _ = request("GET", f"/direct/{direct_id}")
+    assert status == 200, f"opening the Direct Conversation returned {status}"
+
+print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket.")

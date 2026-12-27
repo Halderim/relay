@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Chat\Conversation;
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -10,12 +11,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * One post in a Channel. The body is the raw Markdown text; the client renders it.
  *
  * @property int $id
- * @property int $channel_id
+ * @property int|null $channel_id
+ * @property int|null $direct_conversation_id
  * @property int|null $member_id
  * @property int|null $reply_to_id
  * @property bool $is_reply
@@ -23,7 +26,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Channel $channel
+ * @property-read Channel|null $channel
+ * @property-read DirectConversation|null $directConversation
  * @property-read Member|null $author
  * @property-read Message|null $replyTo
  * @property-read Collection<int, Reaction> $reactions
@@ -58,6 +62,28 @@ class Message extends Model
     public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
+    }
+
+    /**
+     * @return BelongsTo<DirectConversation, $this>
+     */
+    public function directConversation(): BelongsTo
+    {
+        return $this->belongsTo(DirectConversation::class);
+    }
+
+    /**
+     * Where it was posted: its Channel or its Direct Conversation.
+     */
+    public function conversation(): Conversation
+    {
+        $conversation = $this->channel_id !== null ? $this->channel : $this->directConversation;
+
+        if ($conversation === null) {
+            throw new LogicException("Message [{$this->id}] belongs to no Conversation.");
+        }
+
+        return $conversation;
     }
 
     /**

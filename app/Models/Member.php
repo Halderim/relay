@@ -48,6 +48,7 @@ use Laravel\Passkeys\Passkeys;
  * @property string|null $avatar_path
  * @property-read string|null $avatar
  * @property-read Collection<int, Role> $roles
+ * @property-read Collection<int, DirectConversation> $directConversations
  */
 #[Fillable(['username', 'display_name', 'email', 'password'])]
 #[Hidden(['password', 'is_owner', 'roles', 'avatar_disk', 'avatar_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -110,6 +111,16 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
     public function canAccessPanel(Panel $panel): bool
     {
         return app(Authorisation::class)->can($this, Permission::AccessAdminPanel);
+    }
+
+    /**
+     * The Direct Conversations the Member takes part in.
+     *
+     * @return BelongsToMany<DirectConversation, $this>
+     */
+    public function directConversations(): BelongsToMany
+    {
+        return $this->belongsToMany(DirectConversation::class)->withPivot('joined_at');
     }
 
     /**

@@ -39,15 +39,16 @@ class MemberMentioned implements ShouldBroadcastNow
     }
 
     /**
-     * @return array{channel_id: int, channel_name: string, message_id: int, author: string|null, excerpt: string}
+     * @return array{type: string, id: int, name: string|null, message_id: int, author: string|null, excerpt: string}
      */
     public function broadcastWith(): array
     {
         $message = $this->message->loadMissing(['author', 'channel']);
 
         return [
-            'channel_id' => $message->channel_id,
-            'channel_name' => $message->channel->name,
+            ...$message->conversation()->reference(),
+            // The Channel's name; Direct Conversations are named after their participants, per viewer.
+            'name' => $message->channel?->name,
             'message_id' => $message->id,
             'author' => $message->author?->display_name,
             'excerpt' => MessageResource::excerpt($message->body),

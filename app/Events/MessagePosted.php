@@ -20,7 +20,7 @@ class MessagePosted implements ShouldBroadcastNow
 
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel('channels.'.$this->message->channel_id);
+        return new PrivateChannel($this->message->conversation()->broadcastName());
     }
 
     public function broadcastAs(): string

@@ -16,6 +16,7 @@ import {
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
+import DirectNav from '@/components/chat/DirectNav.vue';
 import MemberEvents from '@/components/chat/MemberEvents.vue';
 import PresenceTracker from '@/components/chat/PresenceTracker.vue';
 import NotificationPrompt from '@/components/chat/NotificationPrompt.vue';
@@ -58,28 +59,42 @@ const canManageChannels = computed(
                         :href="ChannelController.show(channel.id)"
                         :class="{
                             'font-semibold text-sidebar-foreground':
-                                unread.get(channel.id).unread > 0,
+                                unread.get({ type: 'channel', id: channel.id })
+                                    .unread > 0,
                         }"
                     >
                         <Hash />
                         <span class="flex-1 truncate">{{ channel.name }}</span>
                         <span
-                            v-if="unread.get(channel.id).mentions > 0"
+                            v-if="
+                                unread.get({ type: 'channel', id: channel.id })
+                                    .mentions > 0
+                            "
                             class="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] leading-4 font-semibold text-white tabular-nums"
                             :aria-label="
                                 t('chat.unread_mentions', {
-                                    count: unread.get(channel.id).mentions,
+                                    count: unread.get({
+                                        type: 'channel',
+                                        id: channel.id,
+                                    }).mentions,
                                 })
                             "
                         >
                             {{
-                                unread.get(channel.id).mentions > 99
+                                unread.get({ type: 'channel', id: channel.id })
+                                    .mentions > 99
                                     ? '99+'
-                                    : unread.get(channel.id).mentions
+                                    : unread.get({
+                                          type: 'channel',
+                                          id: channel.id,
+                                      }).mentions
                             }}
                         </span>
                         <span
-                            v-else-if="unread.get(channel.id).unread > 0"
+                            v-else-if="
+                                unread.get({ type: 'channel', id: channel.id })
+                                    .unread > 0
+                            "
                             class="ml-auto size-2 rounded-full bg-sidebar-foreground"
                             :aria-label="t('chat.unread')"
                         />
@@ -89,6 +104,8 @@ const canManageChannels = computed(
             </SidebarMenuItem>
         </SidebarMenu>
     </SidebarGroup>
+
+    <DirectNav />
 
     <SidebarGroup class="py-0">
         <SidebarMenu>
