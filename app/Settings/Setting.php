@@ -41,6 +41,7 @@ enum Setting: string
     case JoinRequestRetentionDays = 'join_request_retention_days';
     case AvatarMaxSize = 'avatar_max_size';
     case ReactionMaxEmoji = 'reaction_max_emoji';
+    case DataExportRetentionDays = 'data_export_retention_days';
 
     /**
      * The value returned while the Setting has never been written.
@@ -77,6 +78,8 @@ enum Setting: string
             self::AvatarMaxSize => 5,
             // Different emoji on one Message, so it doesn't turn into a wall of them.
             self::ReactionMaxEmoji => 20,
+            // A finished data export is offered this long, then erased (ADR 0004).
+            self::DataExportRetentionDays => 7,
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
@@ -121,6 +124,8 @@ enum Setting: string
             // docker/php.ini allows 100 MB per file; Avatars::MAX_PIXELS bounds the memory for decoding.
             self::AvatarMaxSize => ['required', 'integer', 'between:1,100'],
             self::ReactionMaxEmoji => ['required', 'integer', 'between:1,100'],
+            // An export holds personal data, so it isn't kept for long.
+            self::DataExportRetentionDays => ['required', 'integer', 'between:1,30'],
         };
     }
 
