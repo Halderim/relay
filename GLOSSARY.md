@@ -89,7 +89,7 @@ A named group of Channels in the sidebar.
 _Avoid_: Folder, section
 
 **Direct Conversation**:
-A private conversation outside any Channel, between two Members or a small group of at most ten.
+A private conversation outside any Channel, between two Members or a small group of at most ten. When everyone else has left, it stays as a read-only archive for the last participant until they leave too.
 _Avoid_: DM channel, private chat, group chat
 
 **Message**:

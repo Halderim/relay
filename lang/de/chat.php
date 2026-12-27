@@ -99,6 +99,7 @@ return [
     'status_idle' => 'Abwesend',
     'status_offline' => 'Offline',
     'direct_messages' => 'Direktnachrichten',
+    'direct_archived' => 'Alle anderen sind gegangen, deshalb ist diese Unterhaltung schreibgeschützt. Du kannst sie noch lesen, und wenn du sie verlässt, wird sie gelöscht.',
     'direct_alone' => 'Nur du',
     'direct_start' => 'Neue Direktnachricht',
     'direct_start_description' => 'Wähle bis zu :max Mitglieder aus. Bei einem Mitglied landest du in deiner Unterhaltung mit ihm.',

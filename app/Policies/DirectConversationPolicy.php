@@ -30,15 +30,21 @@ class DirectConversationPolicy
         return $conversation->hasParticipant($member) ? Response::allow() : Response::denyAsNotFound();
     }
 
+    /**
+     * Posting, and with it editing (MessagePolicy::update), ends once the
+     * conversation is an archive.
+     */
     public function post(Member $member, DirectConversation $conversation): bool
     {
         return $conversation->hasParticipant($member)
+            && ! $conversation->isArchived()
             && $this->authorisation->can($member, Permission::PostMessages);
     }
 
     public function react(Member $member, DirectConversation $conversation): bool
     {
         return $conversation->hasParticipant($member)
+            && ! $conversation->isArchived()
             && $this->authorisation->can($member, Permission::AddReactions);
     }
 
@@ -49,14 +55,14 @@ class DirectConversationPolicy
     }
 
     /**
-     * Any participant may add others; there is no owner. The limit is checked when adding.
-     */
-    /**
-     * Adding Members starts a conversation with them, so it takes the same Permission.
+     * Any participant may add others; there is no owner. Adding Members starts a
+     * conversation with them, so it takes the same Permission, and an archive
+     * can't be revived. The limit is checked when adding.
      */
     public function addParticipants(Member $member, DirectConversation $conversation): bool
     {
         return $conversation->hasParticipant($member)
+            && ! $conversation->isArchived()
             && $this->authorisation->can($member, Permission::StartDirectConversations);
     }
 

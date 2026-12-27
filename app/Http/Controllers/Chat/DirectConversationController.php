@@ -34,6 +34,7 @@ class DirectConversationController extends Controller
                 'id' => $conversation->id,
                 'title' => $conversation->titleFor($member),
             ],
+            'archived' => $conversation->isArchived(),
             'canAddParticipants' => $conversation->participants->count() < DirectConversation::MAX_PARTICIPANTS
                 && Gate::allows('addParticipants', $conversation),
             'maxParticipants' => DirectConversation::MAX_PARTICIPANTS,
