@@ -229,7 +229,7 @@ describe('Message features', function () {
         expect($message->channel_id)->toBeNull()->and($message->direct_conversation_id)->toBe($this->conversation->id);
         Event::assertDispatched(MessagePosted::class, fn (MessagePosted $event): bool => $event->broadcastOn()->name === 'private-direct.'.$this->conversation->id);
         Event::assertDispatched(ConversationActivity::class, fn (ConversationActivity $event): bool => array_map(fn ($c) => $c->name, $event->broadcastOn()) === ['private-members.'.$this->bob->id]
-            && $event->broadcastWith() === ['type' => 'direct', 'id' => $this->conversation->id, 'message_id' => $message->id, 'author' => 'Ada', 'excerpt' => 'hello Bob']);
+            && $event->broadcastWith() === ['type' => 'direct', 'id' => $this->conversation->id, 'message_id' => $message->id, 'author_id' => $this->ada->id, 'author' => 'Ada', 'excerpt' => 'hello Bob']);
     });
 
     test('Replies stay within the conversation', function () {

@@ -114,5 +114,6 @@ return [
     'start' => 'Start',
     'add' => 'Add',
     'remove' => 'Remove',
+    'member_actions' => 'Member actions',
     'rate_limited' => 'You are posting too fast. Try again in :seconds seconds.',
 ];
