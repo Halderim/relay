@@ -2,6 +2,7 @@
 import { router, useHttp, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { onBeforeUnmount, onMounted } from 'vue';
+import { useBlocked } from '@/composables/useBlocked';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
 import { conversationKey, conversationRoutes } from '@/lib/conversation';
@@ -19,6 +20,7 @@ import { notify } from '@/lib/notifications';
 const page = usePage();
 const { t } = useTranslations();
 const unread = useUnread();
+const { isBlocked } = useBlocked();
 
 /** The Conversation on screen, if one is open and the tab is visible. */
 function watched(): ConversationRef | null {
@@ -75,6 +77,7 @@ if (page.props.reverb) {
     type Activity = ConversationRef & {
         message_id: number;
         /** Only for Direct Conversations, for the notification. */
+        author_id?: number | null;
         author?: string | null;
         excerpt?: string;
     };
@@ -94,8 +97,9 @@ if (page.props.reverb) {
         });
         unread.add(ref, 'unread');
 
-        // Every Direct Message is meant for its reader, like a Mention.
-        if (ref.type === 'direct') {
+        // Every Direct Message is meant for its reader, like a Mention,
+        // unless it comes from a Member they Blocked.
+        if (ref.type === 'direct' && !isBlocked(activity.author_id)) {
             const author = activity.author ?? t('chat.deleted_member');
             notify(
                 t('chat.direct_message_from', { author }),

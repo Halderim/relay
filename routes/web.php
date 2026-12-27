@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Chat\AttachmentController;
+use App\Http\Controllers\Chat\BlockController;
 use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Controllers\Chat\ChannelOverrideController;
@@ -103,6 +104,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('members/{member}/timeout', [ModerationController::class, 'timeout'])->middleware('throttle:moderation')->name('members.timeout');
     Route::post('members/{member}/ban', [ModerationController::class, 'ban'])->middleware('throttle:moderation')->name('members.ban');
+    Route::post('members/{member}/block', [BlockController::class, 'store'])->middleware('throttle:moderation')->name('members.block');
+    Route::delete('members/{member}/block', [BlockController::class, 'destroy'])->middleware('throttle:moderation')->name('members.unblock');
+    Route::get('settings/blocked', [BlockController::class, 'index'])->name('blocked.index');
     Route::get('members/search', MemberSearchController::class)->middleware('throttle:reactions')->name('members.search');
 
     // Signed and short-lived; the controller also checks that the viewer can see the Message.

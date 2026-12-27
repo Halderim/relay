@@ -43,7 +43,7 @@ class ConversationActivity implements ShouldBroadcastNow
     }
 
     /**
-     * @return array{type: string, id: int, message_id: int, author?: string|null, excerpt?: string}
+     * @return array{type: string, id: int, message_id: int, author_id?: int|null, author?: string|null, excerpt?: string}
      */
     public function broadcastWith(): array
     {
@@ -51,6 +51,8 @@ class ConversationActivity implements ShouldBroadcastNow
         $payload = [...$conversation->reference(), 'message_id' => $this->message->id];
 
         if ($conversation instanceof DirectConversation) {
+            // author_id lets a client keep quiet about a Member its reader Blocked.
+            $payload['author_id'] = $this->message->member_id;
             $payload['author'] = $this->message->loadMissing('author')->author?->display_name;
             $payload['excerpt'] = MessageResource::excerpt($this->message->body);
         }

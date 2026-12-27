@@ -72,7 +72,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * The Categories and the Channels the Member may view, for the chat sidebar, in order.
      *
-     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, unread: object, directConversations: array<int, array{id: int, title: string, participants: array<int, array<string, mixed>>}>, directUnread: object, canStartDirect: bool, directMaxParticipants: int, mentionables: array{username: string, roleIds: array<int, int>, roleNames: array<int, string>}, canManageChannels: bool, canCreateInvites: bool}|null
+     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, unread: object, directConversations: array<int, array{id: int, title: string, participants: array<int, array<string, mixed>>}>, directUnread: object, canStartDirect: bool, directMaxParticipants: int, blockedIds: array<int, int>, mentionables: array{username: string, roleIds: array<int, int>, roleNames: array<int, string>}, canManageChannels: bool, canCreateInvites: bool}|null
      */
     protected function sidebar(?Member $member): ?array
     {
@@ -128,6 +128,8 @@ class HandleInertiaRequests extends Middleware
             'directUnread' => (object) app(Unread::class)->directCounts($member, array_column($direct, 'id')),
             'canStartDirect' => $member->can('create', DirectConversation::class),
             'directMaxParticipants' => DirectConversation::MAX_PARTICIPANTS,
+            // Whose Messages the client hides.
+            'blockedIds' => $member->blocking()->pluck('members.id')->map(fn ($id): int => (int) $id)->all(),
             // To recognise Mentions of oneself in Messages: one's Username and Roles, Everyone included.
             'mentionables' => [
                 'username' => $member->username,

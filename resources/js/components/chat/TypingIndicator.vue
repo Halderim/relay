@@ -2,6 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { useBlocked } from '@/composables/useBlocked';
 import { useTranslations } from '@/composables/useTranslations';
 import { broadcastName } from '@/lib/conversation';
 import type { ConversationRef } from '@/lib/conversation';
@@ -18,6 +19,7 @@ const props = defineProps<{ conversation: ConversationRef }>();
 const page = usePage();
 const { t } = useTranslations();
 const typists = ref(new Map<number, Typist>());
+const { isBlocked } = useBlocked();
 
 const timer = setInterval(() => {
     if (typists.value.size > 0) {
@@ -41,7 +43,10 @@ if (page.props.reverb) {
         channel,
         '.typing',
         ({ member }) => {
-            if (member.id === page.props.auth.member.id) {
+            if (
+                member.id === page.props.auth.member.id ||
+                isBlocked(member.id)
+            ) {
                 return;
             }
 

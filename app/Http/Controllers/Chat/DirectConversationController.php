@@ -50,6 +50,7 @@ class DirectConversationController extends Controller
         /** @var Member $starter */
         $starter = $request->user();
         $others = $this->members($request, $starter, DirectConversation::MAX_PARTICIPANTS - 1);
+        $this->refuseBlocked($starter, $others);
 
         if ($others->count() === 1 && ($existing = $this->pairWith($starter, $others->first())) !== null) {
             return to_route('direct.show', $existing);
@@ -80,6 +81,8 @@ class DirectConversationController extends Controller
         /** @var Member $member */
         $member = $request->user();
         $added = $this->members($request, $member, DirectConversation::MAX_PARTICIPANTS);
+        // Bringing someone into a conversation is starting one with them.
+        $this->refuseBlocked($member, $added->reject(fn (Member $m): bool => $conversation->hasParticipant($m)));
 
         DB::transaction(function () use ($conversation, $added): void {
             // Locked, so two participants adding at once can't pass ten together.
@@ -140,6 +143,24 @@ class DirectConversationController extends Controller
         ], ['member_ids' => __('chat.direct_members')]);
 
         return Member::query()->whereKey($request->input('member_ids'))->get()->toBase();
+    }
+
+    /**
+     * Refuse when any of the Members has Blocked the one acting.
+     *
+     * @param  Collection<int, Member>  $members
+     *
+     * @throws ValidationException
+     */
+    private function refuseBlocked(Member $actor, Collection $members): void
+    {
+        $blocker = $actor->blockedBy()->whereKey($members->pluck('id'))->first();
+
+        if ($blocker !== null) {
+            throw ValidationException::withMessages([
+                'member_ids' => __('blocking.refused', ['member' => $blocker->display_name]),
+            ]);
+        }
     }
 
     /**

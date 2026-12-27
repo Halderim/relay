@@ -34,6 +34,8 @@ export type Sidebar = {
     canStartDirect: boolean;
     /** Oneself included. */
     directMaxParticipants: number;
+    /** Members the reader Blocked. */
+    blockedIds: number[];
     /** One's own Username, Role ids and Role Mention names, Everyone included. */
     mentionables: { username: string; roleIds: number[]; roleNames: string[] };
     canManageChannels: boolean;

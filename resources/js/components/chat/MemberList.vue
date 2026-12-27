@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
-import { Ban, Clock, MoreHorizontal } from '@lucide/vue';
+import { router, usePage } from '@inertiajs/vue3';
+import { Ban, Clock, MoreHorizontal, UserX } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import ModerateMemberDialog from '@/components/chat/ModerateMemberDialog.vue';
@@ -8,8 +8,11 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useBlocked } from '@/composables/useBlocked';
+import { block, unblock } from '@/routes/members';
 import type { PresenceStatus } from '@/composables/usePresence';
 import { usePresence } from '@/composables/usePresence';
 import { useTranslations } from '@/composables/useTranslations';
@@ -46,6 +49,13 @@ function moderatable(member: ListedMember): boolean {
         member.id !== page.props.auth.member.id &&
         member.rank < props.moderation.rank
     );
+}
+
+const { isBlocked } = useBlocked();
+
+function toggleBlock(member: ListedMember): void {
+    const route = isBlocked(member.id) ? unblock(member.id) : block(member.id);
+    router.visit(route.url, { method: route.method, preserveScroll: true });
 }
 
 const target = ref<ListedMember | null>(null);
@@ -96,25 +106,38 @@ const dot: Record<PresenceStatus, string> = {
                     <span class="flex-1 truncate">{{
                         member.display_name
                     }}</span>
-                    <DropdownMenu v-if="moderatable(member)">
+                    <DropdownMenu
+                        v-if="member.id !== page.props.auth.member.id"
+                    >
                         <DropdownMenuTrigger
                             class="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
-                            :title="t('moderation.moderate')"
+                            :title="t('chat.member_actions')"
                         >
                             <MoreHorizontal class="size-4" />
                             <span class="sr-only">{{
-                                t('moderation.moderate')
+                                t('chat.member_actions')
                             }}</span>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                            <DropdownMenuItem @select="toggleBlock(member)">
+                                <UserX />
+                                {{
+                                    isBlocked(member.id)
+                                        ? t('blocking.unblock')
+                                        : t('blocking.block')
+                                }}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator v-if="moderatable(member)" />
                             <DropdownMenuItem
-                                v-if="moderation.canTimeout"
+                                v-if="
+                                    moderatable(member) && moderation.canTimeout
+                                "
                                 @select="moderate(member, 'timeout')"
                             >
                                 <Clock /> {{ t('moderation.timeout_member') }}
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                                v-if="moderation.canBan"
+                                v-if="moderatable(member) && moderation.canBan"
                                 variant="destructive"
                                 @select="moderate(member, 'ban')"
                             >

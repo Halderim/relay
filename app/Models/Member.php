@@ -52,6 +52,7 @@ use Laravel\Passkeys\Passkeys;
  * @property Carbon|null $timeout_until
  * @property-read Collection<int, Role> $roles
  * @property-read Collection<int, DirectConversation> $directConversations
+ * @property-read Collection<int, Member> $blocking
  */
 #[Fillable(['username', 'display_name', 'email', 'password'])]
 #[Hidden(['password', 'is_owner', 'banned_at', 'roles', 'avatar_disk', 'avatar_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -138,6 +139,31 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
     public function canAccessPanel(Panel $panel): bool
     {
         return ! $this->isBanned() && app(Authorisation::class)->can($this, Permission::AccessAdminPanel);
+    }
+
+    /**
+     * The Members this Member has Blocked.
+     *
+     * @return BelongsToMany<Member, $this>
+     */
+    public function blocking(): BelongsToMany
+    {
+        return $this->belongsToMany(Member::class, 'blocks', 'blocker_id', 'blocked_id')->withPivot('created_at');
+    }
+
+    /**
+     * The Members who have Blocked this Member.
+     *
+     * @return BelongsToMany<Member, $this>
+     */
+    public function blockedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(Member::class, 'blocks', 'blocked_id', 'blocker_id');
+    }
+
+    public function hasBlocked(Member $other): bool
+    {
+        return $this->blocking()->whereKey($other->id)->exists();
     }
 
     /**

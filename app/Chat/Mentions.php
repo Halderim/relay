@@ -93,7 +93,9 @@ class Mentions
         $roles = Role::query()->whereIn('id', $mentions->pluck('role_id')->filter())->get();
         $everyone = $roles->contains(fn (Role $role): bool => $role->isEveryone());
 
-        $query = Member::query()->with('roles')->whereKeyNot($author->id);
+        // Nobody is notified by a Member they Blocked.
+        $query = Member::query()->with('roles')->whereKeyNot($author->id)
+            ->whereDoesntHave('blocking', fn ($query) => $query->whereKey($author->id));
 
         if (! $everyone) {
             $roleIds = $roles->pluck('id')->all();

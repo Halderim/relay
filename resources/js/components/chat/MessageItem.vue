@@ -7,6 +7,7 @@ import AttachmentList from '@/components/chat/AttachmentList.vue';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import MessageBody from '@/components/chat/MessageBody.vue';
 import ReactionBar from '@/components/chat/ReactionBar.vue';
+import { useBlocked } from '@/composables/useBlocked';
 import { useTranslations } from '@/composables/useTranslations';
 import { conversationRoutes } from '@/lib/conversation';
 import type { ConversationRef } from '@/lib/conversation';
@@ -49,6 +50,14 @@ const mentionsMe = computed(
         ),
 );
 const own = computed(() => props.message.author?.id === memberId.value);
+
+// A blocked author's Message stays folded unless the reader opens it.
+const { isBlocked } = useBlocked();
+const hidden = computed(() => isBlocked(props.message.author?.id));
+const revealed = ref(false);
+const replyHidden = computed(() =>
+    isBlocked(props.message.reply_to?.author?.id),
+);
 
 const time = computed(() =>
     new Date(props.message.created_at).toLocaleString(undefined, {
@@ -174,7 +183,22 @@ const actionClass =
 </script>
 
 <template>
+    <div
+        v-if="hidden && !revealed"
+        :id="`message-${message.id}`"
+        class="flex items-center gap-2 px-4 py-1 text-xs text-muted-foreground italic"
+    >
+        {{ t('blocking.hidden_message') }}
+        <button
+            type="button"
+            class="not-italic underline hover:text-foreground"
+            @click="revealed = true"
+        >
+            {{ t('blocking.show') }}
+        </button>
+    </div>
     <article
+        v-else
         :id="`message-${message.id}`"
         class="group relative px-4 py-1.5 transition-colors hover:bg-muted/40"
         :class="{
@@ -190,13 +214,18 @@ const actionClass =
             @click="jumpToOriginal"
         >
             <CornerUpLeft class="size-3 shrink-0" />
-            <span class="font-medium">{{
-                message.reply_to.author?.display_name ??
-                t('chat.deleted_member')
+            <span v-if="replyHidden" class="italic">{{
+                t('blocking.hidden_message')
             }}</span>
-            <span class="truncate">{{
-                message.reply_to.excerpt || t('chat.attachments_only')
-            }}</span>
+            <template v-else>
+                <span class="font-medium">{{
+                    message.reply_to.author?.display_name ??
+                    t('chat.deleted_member')
+                }}</span>
+                <span class="truncate">{{
+                    message.reply_to.excerpt || t('chat.attachments_only')
+                }}</span>
+            </template>
         </button>
         <p
             v-else-if="message.is_reply"
