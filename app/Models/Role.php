@@ -57,6 +57,15 @@ class Role extends Model
         });
     }
 
+    /**
+     * How the Role is Mentioned: "@" and its name in lowercase with spaces as
+     * hyphens ("Event Team" is @event-team). Everyone is always @everyone.
+     */
+    public function mentionName(): string
+    {
+        return $this->isEveryone() ? 'everyone' : (string) preg_replace('/\s+/u', '-', mb_strtolower(trim($this->name)));
+    }
+
     public function isEveryone(): bool
     {
         return $this->is_everyone === true;

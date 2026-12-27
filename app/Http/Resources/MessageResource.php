@@ -41,6 +41,11 @@ class MessageResource extends JsonResource
                 'excerpt' => self::excerpt($this->replyTo->body),
             ],
             'reactions' => self::reactions($this->resource),
+            // Who the Message Mentions, so each viewer can tell whether it is meant for them.
+            'mentions' => [
+                'member_ids' => $this->mentions->pluck('member_id')->filter()->map(fn ($id): int => (int) $id)->values()->all(),
+                'role_ids' => $this->mentions->pluck('role_id')->filter()->map(fn ($id): int => (int) $id)->values()->all(),
+            ],
         ];
     }
 

@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property-read Member|null $author
  * @property-read Message|null $replyTo
  * @property-read Collection<int, Reaction> $reactions
+ * @property-read Collection<int, Mention> $mentions
  */
 #[Fillable(['body'])]
 class Message extends Model
@@ -79,6 +80,14 @@ class Message extends Model
     }
 
     /**
+     * @return HasMany<Mention, $this>
+     */
+    public function mentions(): HasMany
+    {
+        return $this->hasMany(Mention::class);
+    }
+
+    /**
      * Answer an earlier Message.
      */
     public function replyingTo(Message $original): static
@@ -108,7 +117,7 @@ class Message extends Model
      */
     public static function displayRelations(): array
     {
-        return ['author', 'replyTo.author', 'reactions'];
+        return ['author', 'replyTo.author', 'reactions', 'mentions'];
     }
 
     /**

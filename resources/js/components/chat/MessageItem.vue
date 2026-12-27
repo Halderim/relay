@@ -28,6 +28,20 @@ const { t } = useTranslations();
 const page = usePage();
 
 const memberId = computed(() => page.props.auth.member.id);
+const mentionables = computed(() => page.props.sidebar?.mentionables);
+const ownMentions = computed(() =>
+    mentionables.value
+        ? [mentionables.value.username, ...mentionables.value.roleNames]
+        : [],
+);
+/** Whether the Message Mentions the reader, directly or through a Role. */
+const mentionsMe = computed(
+    () =>
+        props.message.mentions.member_ids.includes(memberId.value) ||
+        props.message.mentions.role_ids.some((id) =>
+            mentionables.value?.roleIds.includes(id),
+        ),
+);
 const own = computed(() => props.message.author?.id === memberId.value);
 
 const time = computed(() =>
@@ -139,6 +153,10 @@ const actionClass =
     <article
         :id="`message-${message.id}`"
         class="group relative px-4 py-1.5 transition-colors hover:bg-muted/40"
+        :class="{
+            'border-l-2 border-amber-500 bg-amber-500/10 hover:bg-amber-500/15':
+                mentionsMe,
+        }"
     >
         <button
             v-if="message.reply_to"
@@ -204,7 +222,7 @@ const actionClass =
                 {{ t('chat.editing_hint') }}
             </p>
         </form>
-        <MessageBody v-else :body="message.body" />
+        <MessageBody v-else :body="message.body" :own-mentions="ownMentions" />
 
         <ReactionBar
             :reactions="message.reactions"

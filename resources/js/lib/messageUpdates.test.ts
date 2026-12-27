@@ -19,6 +19,7 @@ function message(id: number, overrides: Partial<Message> = {}): Message {
         is_reply: false,
         reply_to: null,
         reactions: [],
+        mentions: { member_ids: [], role_ids: [] },
         ...overrides,
     };
 }

@@ -2,10 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Chat\Unread;
 use App\Models\Category;
 use App\Models\Channel;
 use App\Models\Invite;
 use App\Models\Member;
+use App\Models\Role;
 use App\Settings\Setting;
 use App\Settings\Settings;
 use App\Translations\ClientTranslations;
@@ -65,7 +67,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * The Categories and the Channels the Member may view, for the chat sidebar, in order.
      *
-     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, canManageChannels: bool, canCreateInvites: bool}|null
+     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, unread: object, mentionables: array{username: string, roleIds: array<int, int>, roleNames: array<int, string>}, canManageChannels: bool, canCreateInvites: bool}|null
      */
     protected function sidebar(?Member $member): ?array
     {
@@ -94,8 +96,18 @@ class HandleInertiaRequests extends Middleware
             ->values()
             ->all();
 
+        $channelIds = collect($categories)->flatMap(fn (array $category): array => array_column($category['channels'], 'id'))->all();
+
         return [
             'categories' => $categories,
+            // Only Channels with something unread are listed.
+            'unread' => (object) app(Unread::class)->counts($member, $channelIds),
+            // To recognise Mentions of oneself in Messages: one's Username and Roles, Everyone included.
+            'mentionables' => [
+                'username' => $member->username,
+                'roleIds' => [...$member->roles->pluck('id')->map(fn ($id): int => (int) $id)->all(), Role::everyone()->id],
+                'roleNames' => [...$member->roles->map(fn (Role $role): string => $role->mentionName())->all(), 'everyone'],
+            ],
             'canManageChannels' => $canManageChannels,
             'canCreateInvites' => $member->can('create', Invite::class),
         ];

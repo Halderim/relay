@@ -51,6 +51,8 @@ trait MemberValidationRules
             'min:2',
             'max:32',
             'regex:/^[a-z0-9_]+$/',
+            // @everyone Mentions the Everyone Role.
+            'not_in:everyone',
             $memberId === null
                 ? Rule::unique(Member::class)
                 : Rule::unique(Member::class)->ignore($memberId),

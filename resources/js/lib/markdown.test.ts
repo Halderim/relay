@@ -96,4 +96,31 @@ describe('renderMessage', () => {
         expect(container.querySelector('[onclick]')).toBeNull();
         expect(container.querySelector('i')).toBeNull();
     });
+
+    it('highlights Mentions, and those of the reader more', () => {
+        const html = renderMessage('hi @Ada and @event-team, @bob', [
+            'ada',
+            'event-team',
+        ]);
+
+        expect(html).toContain('<span class="mention mention-own">@Ada</span>');
+        expect(html).toContain(
+            '<span class="mention mention-own">@event-team</span>',
+        );
+        expect(html).toContain('<span class="mention">@bob</span>');
+    });
+
+    it('leaves email addresses and code alone', () => {
+        const html = renderMessage('mail ada@example.com or `@ada`');
+
+        expect(html).not.toContain('class="mention');
+        expect(html).toContain('<code>@ada</code>');
+    });
+
+    it('escapes nothing it should not: a Mention is text, not markup', () => {
+        const html = renderMessage('@ada<b>x</b>');
+
+        expect(html).toContain('<span class="mention">@ada</span>');
+        expect(html).not.toContain('<b>');
+    });
 });

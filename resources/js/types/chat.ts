@@ -9,8 +9,14 @@ export type SidebarCategory = {
     channels: SidebarChannel[];
 };
 
+export type UnreadCount = { unread: number; mentions: number };
+
 export type Sidebar = {
     categories: SidebarCategory[];
+    /** Keyed by Channel id; only Channels with something unread. */
+    unread: Record<string, UnreadCount>;
+    /** One's own Username, Role ids and Role Mention names, Everyone included. */
+    mentionables: { username: string; roleIds: number[]; roleNames: string[] };
     canManageChannels: boolean;
     canCreateInvites: boolean;
 };
@@ -43,6 +49,7 @@ export type Message = {
         excerpt: string;
     } | null;
     reactions: ReactionGroup[];
+    mentions: { member_ids: number[]; role_ids: number[] };
 };
 
 /** One emoji on a Message, with the Members who chose it, in order of first use. */

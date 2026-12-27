@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Chat;
 
 use App\Access\ChannelOverrides;
 use App\Access\Permission;
+use App\Chat\Unread;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Chat\StoreChannelRequest;
 use App\Http\Requests\Chat\UpdateChannelRequest;
@@ -43,11 +44,23 @@ class ChannelController extends Controller
         return Inertia::render('Dashboard');
     }
 
-    public function show(Channel $channel): Response
+    public function show(Request $request, Channel $channel, Unread $unread): Response
     {
         Gate::authorize('view', $channel);
 
+        /** @var Member $member */
+        $member = $request->user();
+
+        // Where the Member had read up to, for the "new" divider; opening the
+        // Channel then counts as reading all of it.
+        $lastRead = $unread->lastRead($member, $channel);
+        $newest = (int) $channel->messages()->max('id');
+        if ($newest > 0) {
+            $unread->markRead($member, $channel, $newest);
+        }
+
         return Inertia::render('channels/Show', [
+            'lastReadId' => $lastRead,
             'channel' => $channel->only(['id', 'name', 'description']),
             'canPost' => Gate::allows('post', $channel),
             'canManage' => Gate::allows('update', $channel),
@@ -112,6 +125,22 @@ class ChannelController extends Controller
                 ];
             }),
         ]);
+    }
+
+    /**
+     * The Member read the open Channel up to a Message, such as one that arrived live.
+     */
+    public function read(Request $request, Channel $channel, Unread $unread): \Illuminate\Http\Response
+    {
+        Gate::authorize('view', $channel);
+
+        $request->validate(['message_id' => ['required', 'integer', Rule::exists('messages', 'id')->where('channel_id', $channel->id)]]);
+
+        /** @var Member $member */
+        $member = $request->user();
+        $unread->markRead($member, $channel, $request->integer('message_id'));
+
+        return response()->noContent();
     }
 
     public function update(UpdateChannelRequest $request, Channel $channel): RedirectResponse

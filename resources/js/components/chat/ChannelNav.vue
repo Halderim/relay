@@ -15,10 +15,14 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useTranslations } from '@/composables/useTranslations';
+import { useUnread } from '@/composables/useUnread';
+import MemberEvents from '@/components/chat/MemberEvents.vue';
+import NotificationPrompt from '@/components/chat/NotificationPrompt.vue';
 
 const page = usePage();
 const { t } = useTranslations();
 const { isCurrentUrl } = useCurrentUrl();
+const unread = useUnread();
 
 const categories = computed(() => page.props.sidebar?.categories ?? []);
 const canManageChannels = computed(
@@ -27,6 +31,8 @@ const canManageChannels = computed(
 </script>
 
 <template>
+    <MemberEvents />
+
     <SidebarGroup
         v-for="category in categories"
         :key="category.id"
@@ -46,9 +52,35 @@ const canManageChannels = computed(
                     "
                     :tooltip="channel.name"
                 >
-                    <Link :href="ChannelController.show(channel.id)">
+                    <Link
+                        :href="ChannelController.show(channel.id)"
+                        :class="{
+                            'font-semibold text-sidebar-foreground':
+                                unread.get(channel.id).unread > 0,
+                        }"
+                    >
                         <Hash />
-                        <span>{{ channel.name }}</span>
+                        <span class="flex-1 truncate">{{ channel.name }}</span>
+                        <span
+                            v-if="unread.get(channel.id).mentions > 0"
+                            class="ml-auto rounded-full bg-red-600 px-1.5 text-[10px] leading-4 font-semibold text-white tabular-nums"
+                            :aria-label="
+                                t('chat.unread_mentions', {
+                                    count: unread.get(channel.id).mentions,
+                                })
+                            "
+                        >
+                            {{
+                                unread.get(channel.id).mentions > 99
+                                    ? '99+'
+                                    : unread.get(channel.id).mentions
+                            }}
+                        </span>
+                        <span
+                            v-else-if="unread.get(channel.id).unread > 0"
+                            class="ml-auto size-2 rounded-full bg-sidebar-foreground"
+                            :aria-label="t('chat.unread')"
+                        />
                     </Link>
                 </SidebarMenuButton>
                 <ChannelMenu v-if="canManageChannels" :channel="channel" />
@@ -56,9 +88,10 @@ const canManageChannels = computed(
         </SidebarMenu>
     </SidebarGroup>
 
-    <SidebarGroup v-if="canManageChannels" class="py-0">
+    <SidebarGroup class="py-0">
         <SidebarMenu>
-            <SidebarMenuItem>
+            <NotificationPrompt />
+            <SidebarMenuItem v-if="canManageChannels">
                 <CreateCategoryDialog>
                     <SidebarMenuButton
                         class="text-muted-foreground"
