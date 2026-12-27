@@ -12,7 +12,9 @@ import MessageController from '@/actions/App/Http/Controllers/Chat/MessageContro
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/composables/useTranslations';
+import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import { acceptFiles, formatSize } from '@/lib/attachments';
+import { TYPING_INTERVAL_MS } from '@/lib/typing';
 import type { AttachmentRules, Channel, Message } from '@/types';
 
 const props = defineProps<{
@@ -53,6 +55,34 @@ const serverFileErrors = computed(() =>
         .filter(([key]) => key === 'files' || key.startsWith('files.'))
         .map(([, message]) => message),
 );
+
+let lastTyping = 0;
+
+/** Tell the others, at most every few seconds, while there is text. */
+function onInput(): void {
+    const now = Date.now();
+
+    if (form.body.trim() === '' || now - lastTyping < TYPING_INTERVAL_MS) {
+        return;
+    }
+
+    lastTyping = now;
+    const xsrf = document.cookie
+        .split('; ')
+        .find((part) => part.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length);
+
+    fetch(ChannelController.typing(props.channel.id).url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': decodeURIComponent(xsrf ?? ''),
+        },
+    }).catch(() => {
+        // Only the indicator is lost.
+    });
+}
 
 function addFiles(added: File[]): void {
     if (!props.canAttach || !props.attachmentRules || added.length === 0) {
@@ -120,6 +150,7 @@ function send(): void {
         // so the new Message shows up without being merged in twice.
         reset: ['messages'],
         onSuccess: () => {
+            lastTyping = 0;
             form.reset();
             fileErrors.value = [];
             emit('cancelReply');
@@ -232,6 +263,7 @@ function onKeydown(event: KeyboardEvent): void {
                 :aria-describedby="`composer-hint-${channel.id}`"
                 v-focus
                 @keydown="onKeydown"
+                @input="onInput"
                 @paste="onPaste"
             />
             <Button

@@ -95,6 +95,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Reacting is a click, so allow more than posting, but not a script toggling emoji.
+        // Clients send at most one typing event every three seconds; this leaves room for two tabs.
+        RateLimiter::for('typing', fn (Request $request): Limit => Limit::perMinute(40)->by('typing:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('reactions', fn (Request $request): Limit => Limit::perMinute(60)->by('reactions:'.$request->user()?->getAuthIdentifier()));
     }
 

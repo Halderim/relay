@@ -17,6 +17,7 @@ import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
 import MemberEvents from '@/components/chat/MemberEvents.vue';
+import PresenceTracker from '@/components/chat/PresenceTracker.vue';
 import NotificationPrompt from '@/components/chat/NotificationPrompt.vue';
 
 const page = usePage();
@@ -32,6 +33,7 @@ const canManageChannels = computed(
 
 <template>
     <MemberEvents />
+    <PresenceTracker />
 
     <SidebarGroup
         v-for="category in categories"

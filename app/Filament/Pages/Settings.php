@@ -71,6 +71,7 @@ class Settings extends Page
         $this->form->fill([
             Setting::InstanceName->value => $settings->string(Setting::InstanceName),
             Setting::JoinPolicy->value => $settings->joinPolicy()->value,
+            Setting::IdleAfterMinutes->value => $settings->int(Setting::IdleAfterMinutes),
             Setting::SmtpHost->value => $settings->nullableString(Setting::SmtpHost),
             Setting::SmtpPort->value => $settings->int(Setting::SmtpPort),
             Setting::SmtpScheme->value => $settings->string(Setting::SmtpScheme),
@@ -102,6 +103,13 @@ class Settings extends Page
                     TextInput::make(Setting::InstanceName->value)
                         ->label(__(Setting::InstanceName->label()))
                         ->rules(Setting::InstanceName->rules())
+                        ->required(),
+                    TextInput::make(Setting::IdleAfterMinutes->value)
+                        ->label(__(Setting::IdleAfterMinutes->label()))
+                        ->helperText(__('admin.settings.idle_after_minutes_help'))
+                        ->integer()
+                        ->suffix(__('admin.settings.minutes'))
+                        ->rules(Setting::IdleAfterMinutes->rules())
                         ->required(),
                 ]),
                 Section::make(__('admin.settings.mail'))

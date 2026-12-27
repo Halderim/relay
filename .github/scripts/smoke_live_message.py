@@ -9,6 +9,8 @@ takes the Reaction back and deletes it, waiting for each broadcast to arrive.
 Then it uploads an image, waits for the queue's thumbnail and fetches both
 through their signed URLs. Finally a second Member joins through an Invite and Mentions the Owner, who
 must get the unread update and the Mention on their own broadcast channel.
+Both join the Instance-wide presence channel: the Owner sees the other's typing,
+and the other receives the Owner's idle whisper with the user id Reverb adds.
 """
 
 import html
@@ -145,16 +147,17 @@ def inertia_page(body: str) -> dict:
     return json.loads(html.unescape(match.group(1)))
 
 
-def subscribe(socket, socket_id: str, channel_name: str) -> None:
+def subscribe(socket, socket_id: str, channel_name: str, as_=None) -> dict:
     status, _, body = request(
-        "POST", "/broadcasting/auth", payload={"socket_id": socket_id, "channel_name": channel_name}
+        "POST", "/broadcasting/auth", payload={"socket_id": socket_id, "channel_name": channel_name}, as_=as_
     )
     assert status == 200, f"authorising {channel_name} returned {status}: {body}"
-    socket.send(json.dumps({"event": "pusher:subscribe", "data": {"channel": channel_name, "auth": json.loads(body)["auth"]}}))
-    receive(socket, "pusher_internal:subscription_succeeded")
+    # Presence channels also carry the Member's channel_data.
+    socket.send(json.dumps({"event": "pusher:subscribe", "data": {"channel": channel_name, **json.loads(body)}}))
+    return receive(socket, "pusher_internal:subscription_succeeded")
 
 
-def receive(socket, wanted: str, timeout: float = 15) -> dict:
+def receive(socket, wanted: str, timeout: float = 15, frame_only: bool = False) -> dict:
     deadline = time.monotonic() + timeout
 
     while True:
@@ -167,6 +170,8 @@ def receive(socket, wanted: str, timeout: float = 15) -> dict:
             raise AssertionError(f"Reverb error: {frame.get('data')}")
 
         if frame.get("event") == wanted:
+            if frame_only:
+                return frame
             data = frame.get("data")
             return json.loads(data) if isinstance(data, str) else data
 
@@ -282,4 +287,25 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     mention = receive(socket, "mention.received")
     assert mention["channel_id"] == channel_id and mention["author"] == "Second", f"received {mention!r}"
 
-print("Received posting, editing, Reactions, deleting, unread updates and a Mention over the WebSocket.")
+    # Presence: both join; the other sees the Owner arrive and their idle whisper.
+    with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=false", open_timeout=15) as other_socket:
+        other_socket_id = receive(other_socket, "pusher:connection_established")["socket_id"]
+        here = subscribe(other_socket, other_socket_id, "presence-instance", as_=other)
+        assert len(here["presence"]["ids"]) == 1, f"presence before the Owner joined: {here!r}"
+
+        subscribe(socket, socket_id, "presence-instance")
+        added = receive(other_socket, "pusher_internal:member_added")
+        assert str(added["user_id"]) == str(owner_id), f"member_added {added!r}"
+
+        socket.send(json.dumps({"event": "client-status", "channel": "presence-instance", "data": {"status": "idle"}}))
+        whisper = receive(other_socket, "client-status", frame_only=True)
+        assert str(whisper.get("user_id")) == str(owner_id), f"the whisper carries {whisper!r}"
+        assert whisper["data"] == {"status": "idle"}, f"whispered {whisper!r}"
+
+        # Typing, sent by the server under the other's authenticated name.
+        status, _, _ = request("POST", f"/channels/{channel_id}/typing", payload={}, as_=other)
+        assert status == 204, f"typing returned {status}"
+        typing = receive(socket, "typing")
+        assert typing["member"]["display_name"] == "Second", f"typing {typing!r}"
+
+print("Received posting, editing, Reactions, deleting, Attachments, unread updates, a Mention, presence and typing over the WebSocket.")

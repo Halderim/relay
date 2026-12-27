@@ -59,6 +59,10 @@ class HandleInertiaRequests extends Middleware
             'reverb' => fn () => $request->user() === null ? null : [
                 'key' => config('broadcasting.connections.reverb.key'),
             ],
+            // How presence behaves in the client (PresenceTracker.vue).
+            'presence' => fn () => $request->user() === null ? null : [
+                'idleAfterMinutes' => app(Settings::class)->int(Setting::IdleAfterMinutes),
+            ],
             'sidebar' => fn () => $this->sidebar($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
