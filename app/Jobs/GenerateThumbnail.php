@@ -10,6 +10,7 @@ use App\Models\Message;
 use GdImage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -76,7 +77,22 @@ class GenerateThumbnail implements ShouldQueue
 
         $path = 'thumbnails/'.Str::lower((string) Str::ulid()).'.'.$extension;
         $disk->put($path, $bytes);
-        $attachment->forceFill(['thumbnail_path' => $path])->save();
+
+        // The Message may have been deleted while the image was being scaled. Under
+        // the row lock either the row is gone, and the file is erased here, or the
+        // path is saved before Attachment's deleting hook reads it (ADR 0004).
+        $saved = DB::transaction(function () use ($path): bool {
+            $current = Attachment::query()->lockForUpdate()->find($this->attachmentId);
+            $current?->forceFill(['thumbnail_path' => $path])->save();
+
+            return $current !== null;
+        });
+
+        if (! $saved) {
+            $disk->delete($path);
+
+            return;
+        }
 
         // Others' clients swap the original for the thumbnail.
         $message = Message::query()->with(Message::displayRelations())->find($attachment->message_id);
