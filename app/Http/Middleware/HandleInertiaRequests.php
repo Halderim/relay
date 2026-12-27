@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Chat\Unread;
 use App\Models\Category;
 use App\Models\Channel;
+use App\Models\DirectConversation;
 use App\Models\Invite;
 use App\Models\Member;
 use App\Models\Role;
@@ -71,7 +72,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * The Categories and the Channels the Member may view, for the chat sidebar, in order.
      *
-     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, unread: object, mentionables: array{username: string, roleIds: array<int, int>, roleNames: array<int, string>}, canManageChannels: bool, canCreateInvites: bool}|null
+     * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, unread: object, directConversations: array<int, array{id: int, title: string, participants: array<int, array<string, mixed>>}>, directUnread: object, canStartDirect: bool, directMaxParticipants: int, mentionables: array{username: string, roleIds: array<int, int>, roleNames: array<int, string>}, canManageChannels: bool, canCreateInvites: bool}|null
      */
     protected function sidebar(?Member $member): ?array
     {
@@ -102,10 +103,31 @@ class HandleInertiaRequests extends Middleware
 
         $channelIds = collect($categories)->flatMap(fn (array $category): array => array_column($category['channels'], 'id'))->all();
 
+        // Newest activity first, named after the other participants.
+        $direct = $member->directConversations()
+            ->with('participants')
+            ->orderByDesc('last_message_at')
+            ->orderByDesc('direct_conversations.id')
+            ->get()
+            ->map(fn (DirectConversation $conversation): array => [
+                'id' => $conversation->id,
+                'title' => $conversation->titleFor($member),
+                'participants' => $conversation->participants
+                    ->reject(fn (Member $participant): bool => $participant->id === $member->id)
+                    ->map(fn (Member $participant): array => $participant->only(['id', 'display_name', 'avatar']))
+                    ->values()
+                    ->all(),
+            ])
+            ->all();
+
         return [
             'categories' => $categories,
             // Only Channels with something unread are listed.
             'unread' => (object) app(Unread::class)->counts($member, $channelIds),
+            'directConversations' => $direct,
+            'directUnread' => (object) app(Unread::class)->directCounts($member, array_column($direct, 'id')),
+            'canStartDirect' => $member->can('create', DirectConversation::class),
+            'directMaxParticipants' => DirectConversation::MAX_PARTICIPANTS,
             // To recognise Mentions of oneself in Messages: one's Username and Roles, Everyone included.
             'mentionables' => [
                 'username' => $member->username,

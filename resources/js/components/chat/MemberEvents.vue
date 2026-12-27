@@ -2,53 +2,64 @@
 import { router, useHttp, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { onBeforeUnmount, onMounted } from 'vue';
-import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
+import { conversationKey, conversationRoutes } from '@/lib/conversation';
+import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import { notify } from '@/lib/notifications';
 
 /**
  * Listens on the Member's own broadcast channel: new Messages elsewhere mark
- * Channels unread, Mentions add to the badge and show a browser notification,
- * and reading in another tab clears the marker here too. Mounted once, in the
- * sidebar.
+ * Channels and Direct Conversations unread, Mentions and Direct Messages show
+ * a browser notification, reading in another tab clears the marker here too,
+ * and being added to a Direct Conversation lists it in the sidebar. Mounted
+ * once, in the sidebar.
  */
 const page = usePage();
 const { t } = useTranslations();
 const unread = useUnread();
 
-/** The Channel on screen, if a Channel page is open and the tab is visible. */
-function watchedChannel(): number | null {
+/** The Conversation on screen, if one is open and the tab is visible. */
+function watched(): ConversationRef | null {
     if (
         document.visibilityState !== 'visible' ||
-        page.component !== 'channels/Show'
+        !['channels/Show', 'direct/Show'].includes(page.component)
     ) {
         return null;
     }
 
-    return (page.props.channel as { id: number } | undefined)?.id ?? null;
+    return (page.props.conversation as ConversationRef | undefined) ?? null;
 }
 
-/** The newest Message that arrived for a Channel while it wasn't watched. */
-const pending = new Map<number, number>();
+function isWatched(ref: ConversationRef): boolean {
+    const current = watched();
+
+    return (
+        current !== null && conversationKey(current) === conversationKey(ref)
+    );
+}
+
+/** The newest Message that arrived for a Conversation while it wasn't watched. */
+const pending = new Map<string, { ref: ConversationRef; messageId: number }>();
 const read = useHttp<{ message_id: number }>('post', '', { message_id: 0 });
 
-function markRead(channelId: number, messageId: number): void {
+function markRead(ref: ConversationRef, messageId: number): void {
     read.message_id = messageId;
-    read.post(ChannelController.read(channelId).url).catch(() => {
-        // Only the marker is lost; the next visit to the Channel sets it again.
+    read.post(conversationRoutes(ref).read().url).catch(() => {
+        // Only the marker is lost; the next visit sets it again.
     });
 }
 
 function onVisible(): void {
-    const channelId = watchedChannel();
-    const messageId = channelId === null ? undefined : pending.get(channelId);
+    const current = watched();
+    const waiting =
+        current === null ? undefined : pending.get(conversationKey(current));
 
-    if (channelId !== null && messageId !== undefined) {
-        pending.delete(channelId);
-        unread.clear(channelId);
-        markRead(channelId, messageId);
+    if (current !== null && waiting !== undefined) {
+        pending.delete(conversationKey(current));
+        unread.clear(current);
+        markRead(current, waiting.messageId);
     }
 }
 
@@ -61,48 +72,75 @@ if (page.props.reverb) {
     ensureEcho(page.props.reverb.key);
     const channel = `members.${page.props.auth.member.id}`;
 
-    useEcho<{ channel_id: number; message_id: number }>(
-        channel,
-        '.unread.updated',
-        ({ channel_id, message_id }) => {
-            if (watchedChannel() === channel_id) {
-                markRead(channel_id, message_id);
-
-                return;
-            }
-
-            pending.set(channel_id, message_id);
-            unread.add(channel_id, 'unread');
-        },
-    );
-
-    useEcho<{
-        channel_id: number;
-        channel_name: string;
+    type Activity = ConversationRef & {
         message_id: number;
-        author: string | null;
-        excerpt: string;
-    }>(channel, '.mention.received', (mention) => {
-        if (watchedChannel() === mention.channel_id) {
+        /** Only for Direct Conversations, for the notification. */
+        author?: string | null;
+        excerpt?: string;
+    };
+
+    useEcho<Activity>(channel, '.unread.updated', (activity) => {
+        const ref: ConversationRef = { type: activity.type, id: activity.id };
+
+        if (isWatched(ref)) {
+            markRead(ref, activity.message_id);
+
             return;
         }
 
-        unread.add(mention.channel_id, 'mentions');
-        notify(
-            t('chat.mentioned_in', { channel: mention.channel_name }),
-            `${mention.author ?? t('chat.deleted_member')}: ${mention.excerpt}`,
-            `mention-${mention.message_id}`,
-            () => router.visit(ChannelController.show(mention.channel_id)),
-        );
+        pending.set(conversationKey(ref), {
+            ref,
+            messageId: activity.message_id,
+        });
+        unread.add(ref, 'unread');
+
+        // Every Direct Message is meant for its reader, like a Mention.
+        if (ref.type === 'direct') {
+            const author = activity.author ?? t('chat.deleted_member');
+            notify(
+                t('chat.direct_message_from', { author }),
+                activity.excerpt ?? '',
+                `direct-${activity.message_id}`,
+                () => router.visit(conversationRoutes(ref).show()),
+            );
+        }
     });
 
-    useEcho<{ channel_id: number }>(
-        channel,
-        '.read.updated',
-        ({ channel_id }) => {
-            pending.delete(channel_id);
-            unread.clear(channel_id);
-        },
+    useEcho<
+        ConversationRef & {
+            name: string | null;
+            message_id: number;
+            author: string | null;
+            excerpt: string;
+        }
+    >(channel, '.mention.received', (mention) => {
+        const ref: ConversationRef = { type: mention.type, id: mention.id };
+
+        if (isWatched(ref)) {
+            return;
+        }
+
+        unread.add(ref, 'mentions');
+
+        // A Direct Message already notifies when it arrives.
+        if (ref.type === 'channel') {
+            notify(
+                t('chat.mentioned_in', { channel: mention.name ?? '' }),
+                `${mention.author ?? t('chat.deleted_member')}: ${mention.excerpt}`,
+                `mention-${mention.message_id}`,
+                () => router.visit(conversationRoutes(ref).show()),
+            );
+        }
+    });
+
+    useEcho<ConversationRef>(channel, '.read.updated', ({ type, id }) => {
+        pending.delete(conversationKey({ type, id }));
+        unread.clear({ type, id });
+    });
+
+    // Someone started a Direct Conversation with this Member or added them.
+    useEcho(channel, '.direct.joined', () =>
+        router.reload({ only: ['sidebar'] }),
     );
 }
 </script>

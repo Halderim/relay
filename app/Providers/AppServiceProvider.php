@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Attachments\AttachmentStorage;
 use App\Mail\MailSettings;
+use App\Models\Channel;
+use App\Models\DirectConversation;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -14,6 +16,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +41,18 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimits();
         $this->configureMail();
+        $this->configureRouteBindings();
         $this->configureAttachmentStorage();
+    }
+
+    /**
+     * Message routes take a Conversation, which a route names as {channel} or
+     * {conversation}; bound explicitly, since the controllers type the interface.
+     */
+    protected function configureRouteBindings(): void
+    {
+        Route::model('channel', Channel::class);
+        Route::model('conversation', DirectConversation::class);
     }
 
     /**

@@ -8,17 +8,19 @@ import {
     X,
 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
-import MessageController from '@/actions/App/Http/Controllers/Chat/MessageController';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/composables/useTranslations';
-import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import { acceptFiles, formatSize } from '@/lib/attachments';
+import { conversationRoutes } from '@/lib/conversation';
+import type { ConversationRef } from '@/lib/conversation';
 import { TYPING_INTERVAL_MS } from '@/lib/typing';
-import type { AttachmentRules, Channel, Message } from '@/types';
+import type { AttachmentRules, Message } from '@/types';
 
 const props = defineProps<{
-    channel: Channel;
+    conversation: ConversationRef;
+    /** "Message #general", "Message Ada". */
+    placeholder: string;
     /** The Message being answered, chosen from its actions. */
     replyTo?: Message | null;
     /** Whether the Member may attach files here. */
@@ -72,7 +74,7 @@ function onInput(): void {
         .find((part) => part.startsWith('XSRF-TOKEN='))
         ?.slice('XSRF-TOKEN='.length);
 
-    fetch(ChannelController.typing(props.channel.id).url, {
+    fetch(conversationRoutes(props.conversation).typing().url, {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -143,7 +145,7 @@ function send(): void {
         return;
     }
 
-    form.submit(MessageController.store(props.channel.id), {
+    form.submit(conversationRoutes(props.conversation).storeMessage(), {
         // Files go as multipart form data; Inertia switches to it when there are any.
         preserveScroll: true,
         // The history is a merged scroll prop; start it over from the newest page
@@ -247,20 +249,20 @@ function onKeydown(event: KeyboardEvent): void {
                     <span class="sr-only">{{ t('chat.attach_files') }}</span>
                 </Button>
             </template>
-            <label :for="`composer-${channel.id}`" class="sr-only">{{
-                t('chat.message')
-            }}</label>
+            <label
+                :for="`composer-${conversation.type}-${conversation.id}`"
+                class="sr-only"
+                >{{ t('chat.message') }}</label
+            >
             <textarea
-                :id="`composer-${channel.id}`"
+                :id="`composer-${conversation.type}-${conversation.id}`"
                 ref="textarea"
                 v-model="form.body"
                 rows="1"
                 maxlength="4000"
                 class="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                :placeholder="
-                    t('chat.message_placeholder', { channel: channel.name })
-                "
-                :aria-describedby="`composer-hint-${channel.id}`"
+                :placeholder="placeholder"
+                :aria-describedby="`composer-hint-${conversation.type}-${conversation.id}`"
                 v-focus
                 @keydown="onKeydown"
                 @input="onInput"
@@ -292,7 +294,7 @@ function onKeydown(event: KeyboardEvent): void {
             max="100"
         />
         <p
-            :id="`composer-hint-${channel.id}`"
+            :id="`composer-hint-${conversation.type}-${conversation.id}`"
             class="mt-1 text-xs text-muted-foreground"
         >
             {{ t('chat.composer_hint') }}

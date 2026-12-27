@@ -1,7 +1,7 @@
 <?php
 
 use App\Access\Permission;
-use App\Events\ChannelActivity;
+use App\Events\ConversationActivity;
 use App\Events\ReadMarkerMoved;
 use App\Models\Channel;
 use App\Models\ChannelOverride;
@@ -109,7 +109,7 @@ test('reading tells the Member\'s other tabs', function () {
     Event::assertDispatchedTimes(ReadMarkerMoved::class, 1);
     Event::assertDispatched(ReadMarkerMoved::class, fn (ReadMarkerMoved $event): bool => $event->broadcastOn()->name === 'private-members.'.$this->reader->id
         && $event->broadcastAs() === 'read.updated'
-        && $event->broadcastWith() === ['channel_id' => $this->general->id, 'last_read_message_id' => $message->id]);
+        && $event->broadcastWith() === ['type' => 'channel', 'id' => $this->general->id, 'last_read_message_id' => $message->id]);
 });
 
 test('reading needs a Message of that Channel, and sight of it', function () {
@@ -144,7 +144,7 @@ test('a Channel the Member can no longer see has no unread count', function () {
 });
 
 test('a new Message is told to everyone else who can view the Channel, without content', function () {
-    Event::fake([ChannelActivity::class]);
+    Event::fake([ConversationActivity::class]);
     $hidden = Role::factory()->create();
     $insider = memberWith($hidden);
     ChannelOverride::factory()->for($this->general)->for(Role::everyone())->create(['deny' => [Permission::ViewChannel->value]]);
@@ -153,13 +153,13 @@ test('a new Message is told to everyone else who can view the Channel, without c
     $this->actingAs($insider)->post(route('channels.messages.store', $this->general), ['body' => 'secret']);
 
     $message = Message::query()->sole();
-    Event::assertDispatched(ChannelActivity::class, function (ChannelActivity $event) use ($message): bool {
+    Event::assertDispatched(ConversationActivity::class, function (ConversationActivity $event) use ($message): bool {
         $channels = array_map(fn ($channel) => $channel->name, $event->broadcastOn());
 
         // The Owner sees everything; the reader and writer can't see this Channel.
         return $channels === ['private-members.'.owner()->id]
             && $event->broadcastAs() === 'unread.updated'
-            && $event->broadcastWith() === ['channel_id' => $this->general->id, 'message_id' => $message->id];
+            && $event->broadcastWith() === ['type' => 'channel', 'id' => $this->general->id, 'message_id' => $message->id];
     });
 });
 

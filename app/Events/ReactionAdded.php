@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Chat\Conversation;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -14,7 +15,7 @@ class ReactionAdded implements ShouldBroadcastNow
     use Dispatchable;
 
     public function __construct(
-        public readonly int $channelId,
+        public readonly Conversation $conversation,
         public readonly int $messageId,
         public readonly int $memberId,
         public readonly string $emoji,
@@ -22,7 +23,7 @@ class ReactionAdded implements ShouldBroadcastNow
 
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel('channels.'.$this->channelId);
+        return new PrivateChannel($this->conversation->broadcastName());
     }
 
     public function broadcastAs(): string

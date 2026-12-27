@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Download, FileText } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import AttachmentController from '@/actions/App/Http/Controllers/Chat/AttachmentController';
 import { useTranslations } from '@/composables/useTranslations';
 import { formatSize } from '@/lib/attachments';
+import { conversationRoutes } from '@/lib/conversation';
+import type { ConversationRef } from '@/lib/conversation';
 import type { Attachment } from '@/types';
 
 const props = defineProps<{
-    channelId: number;
+    conversation: ConversationRef;
     messageId: number;
     attachments: Attachment[];
 }>();
@@ -32,7 +33,7 @@ function expired(attachment: Attachment): boolean {
 
 function refresh(): Promise<void> {
     refreshing ??= fetch(
-        AttachmentController.index([props.channelId, props.messageId]).url,
+        conversationRoutes(props.conversation).attachments(props.messageId).url,
         { headers: { Accept: 'application/json' } },
     )
         .then((response) => (response.ok ? response.json() : null))

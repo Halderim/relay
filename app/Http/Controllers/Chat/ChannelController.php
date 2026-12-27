@@ -4,19 +4,15 @@ namespace App\Http\Controllers\Chat;
 
 use App\Access\ChannelOverrides;
 use App\Access\Permission;
-use App\Chat\Unread;
-use App\Events\MemberTyping;
+use App\Chat\ConversationPage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Chat\StoreChannelRequest;
 use App\Http\Requests\Chat\UpdateChannelRequest;
-use App\Http\Resources\MessageResource;
 use App\Models\Category;
 use App\Models\Channel;
 use App\Models\ChannelOverride;
 use App\Models\Member;
-use App\Models\Message;
 use App\Models\Role;
-use App\Settings\Setting;
 use App\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,48 +43,17 @@ class ChannelController extends Controller
         return Inertia::render('Dashboard');
     }
 
-    public function show(Request $request, Channel $channel, Unread $unread, Settings $settings): Response
+    public function show(Request $request, Channel $channel, ConversationPage $page): Response
     {
         Gate::authorize('view', $channel);
 
         /** @var Member $member */
         $member = $request->user();
 
-        // Where the Member had read up to, for the "new" divider; opening the
-        // Channel then counts as reading all of it.
-        $lastRead = $unread->lastRead($member, $channel);
-        $newest = (int) $channel->messages()->max('id');
-        if ($newest > 0) {
-            $unread->markRead($member, $channel, $newest);
-        }
-
         return Inertia::render('channels/Show', [
-            'lastReadId' => $lastRead,
+            ...$page->props($channel, $member),
             'channel' => $channel->only(['id', 'name', 'description']),
-            'canPost' => Gate::allows('post', $channel),
             'canManage' => Gate::allows('update', $channel),
-            'canReact' => Gate::allows('react', $channel),
-            'canAttach' => Gate::allows('attach', $channel),
-            // Everyone who can see the Channel, for the member list; who is online comes live.
-            'members' => fn () => $unread->viewers($channel)
-                ->sortBy(fn (Member $viewer): string => mb_strtolower($viewer->display_name))
-                ->map(fn (Member $viewer): array => $viewer->only(['id', 'username', 'display_name', 'avatar']))
-                ->values()
-                ->all(),
-            // The limits uploads are checked against, so the client can tell before sending.
-            'attachmentRules' => [
-                'maxSize' => $settings->int(Setting::AttachmentMaxSize) * 1024 * 1024,
-                'maxFiles' => $settings->int(Setting::AttachmentMaxFiles),
-                'types' => $settings->attachmentTypes(),
-            ],
-            // Newest first. The client shows each page reversed, and older pages
-            // are appended as the Member scrolls up (InfiniteScroll in reverse mode).
-            'messages' => Inertia::scroll(fn () => MessageResource::collection(
-                $channel->messages()
-                    ->with(Message::displayRelations())
-                    ->orderByDesc('id')
-                    ->cursorPaginate(self::HISTORY_PAGE_SIZE)
-            )),
         ]);
     }
 
@@ -141,37 +106,6 @@ class ChannelController extends Controller
                 ];
             }),
         ]);
-    }
-
-    /**
-     * The Member is typing in the Channel; the others' clients show it for a few seconds.
-     */
-    public function typing(Request $request, Channel $channel): \Illuminate\Http\Response
-    {
-        Gate::authorize('view', $channel);
-        Gate::authorize('post', $channel);
-
-        /** @var Member $member */
-        $member = $request->user();
-        MessageController::broadcast(new MemberTyping($channel->id, $member));
-
-        return response()->noContent();
-    }
-
-    /**
-     * The Member read the open Channel up to a Message, such as one that arrived live.
-     */
-    public function read(Request $request, Channel $channel, Unread $unread): \Illuminate\Http\Response
-    {
-        Gate::authorize('view', $channel);
-
-        $request->validate(['message_id' => ['required', 'integer', Rule::exists('messages', 'id')->where('channel_id', $channel->id)]]);
-
-        /** @var Member $member */
-        $member = $request->user();
-        $unread->markRead($member, $channel, $request->integer('message_id'));
-
-        return response()->noContent();
     }
 
     public function update(UpdateChannelRequest $request, Channel $channel): RedirectResponse

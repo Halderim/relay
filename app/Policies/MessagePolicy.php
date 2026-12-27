@@ -2,26 +2,22 @@
 
 namespace App\Policies;
 
-use App\Access\Authorisation;
-use App\Access\Permission;
 use App\Models\Member;
 use App\Models\Message;
 
 /**
- * What a Member may do with one Message. Seeing its Channel is checked first by
- * the routes (a Channel the Member can't see is not found).
+ * What a Member may do with one Message. Seeing its Channel or Direct
+ * Conversation is checked first by the routes (one the Member can't see is not found).
  */
 class MessagePolicy
 {
-    public function __construct(private readonly Authorisation $authorisation) {}
-
     /**
-     * Only the author edits, and only while they may still post in the Channel.
+     * Only the author edits, and only while they may still post where it is.
      */
     public function update(Member $member, Message $message): bool
     {
         return $message->member_id === $member->id
-            && $this->authorisation->can($member, Permission::PostMessages, $message->channel);
+            && $member->can('post', $message->conversation());
     }
 
     /**
@@ -34,6 +30,6 @@ class MessagePolicy
 
     public function react(Member $member, Message $message): bool
     {
-        return $member->can('react', $message->channel);
+        return $member->can('react', $message->conversation());
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Chat\Conversation;
 use Database\Factories\ChannelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,7 +26,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, ChannelOverride> $overrides
  */
 #[Fillable(['name', 'description', 'position'])]
-class Channel extends Model
+class Channel extends Model implements Conversation
 {
     /** @use HasFactory<ChannelFactory> */
     use HasFactory;
@@ -104,6 +105,21 @@ class Channel extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
+    }
+
+    public function broadcastName(): string
+    {
+        return 'channels.'.$this->id;
+    }
+
+    public function foreignKeyColumn(): string
+    {
+        return 'channel_id';
+    }
+
+    public function reference(): array
+    {
+        return ['type' => 'channel', 'id' => $this->id];
     }
 
     protected static function booted(): void

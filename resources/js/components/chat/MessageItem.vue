@@ -3,21 +3,23 @@ import { useHttp, usePage } from '@inertiajs/vue3';
 import { CornerUpLeft, Pencil, Trash2 } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 import { toast } from 'vue-sonner';
-import MessageController from '@/actions/App/Http/Controllers/Chat/MessageController';
-import ReactionController from '@/actions/App/Http/Controllers/Chat/ReactionController';
 import AttachmentList from '@/components/chat/AttachmentList.vue';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import MessageBody from '@/components/chat/MessageBody.vue';
 import ReactionBar from '@/components/chat/ReactionBar.vue';
 import { useTranslations } from '@/composables/useTranslations';
+import { conversationRoutes } from '@/lib/conversation';
+import type { ConversationRef } from '@/lib/conversation';
 import type { Message, ReactionGroup } from '@/types';
 
 const props = defineProps<{
     message: Message;
-    channelId: number;
+    conversation: ConversationRef;
     canPost: boolean;
     canReact: boolean;
 }>();
+
+const routes = computed(() => conversationRoutes(props.conversation));
 
 const emit = defineEmits<{
     reply: [message: Message];
@@ -57,7 +59,7 @@ const editing = ref(false);
 const editor = ref<HTMLTextAreaElement | null>(null);
 const edit = useHttp<{ body: string }, { message: Message }>(
     'patch',
-    () => MessageController.update([props.channelId, props.message.id]).url,
+    () => routes.value.updateMessage(props.message.id).url,
     { body: props.message.body },
 );
 
@@ -80,7 +82,7 @@ async function save(): Promise<void> {
 
     try {
         const { message } = await edit.patch(
-            MessageController.update([props.channelId, props.message.id]).url,
+            routes.value.updateMessage(props.message.id).url,
         );
         emit('edited', message);
         editing.value = false;
@@ -103,7 +105,7 @@ function onEditKeydown(event: KeyboardEvent): void {
 
 const removal = useHttp<object, { id: number }>(
     'delete',
-    () => MessageController.destroy([props.channelId, props.message.id]).url,
+    () => routes.value.destroyMessage(props.message.id).url,
     {},
 );
 
@@ -114,7 +116,7 @@ async function destroy(): Promise<void> {
 
     try {
         const { id } = await removal.delete(
-            MessageController.destroy([props.channelId, props.message.id]).url,
+            routes.value.destroyMessage(props.message.id).url,
         );
         emit('deleted', id);
     } catch {
@@ -129,12 +131,15 @@ const reaction = useHttp<
 
 async function toggleReaction(emoji: string, reacted: boolean): Promise<void> {
     reaction.emoji = emoji;
-    const args = [props.channelId, props.message.id] as const;
 
     try {
         const response = reacted
-            ? await reaction.delete(ReactionController.destroy([...args]).url)
-            : await reaction.post(ReactionController.store([...args]).url);
+            ? await reaction.delete(
+                  routes.value.removeReaction(props.message.id).url,
+              )
+            : await reaction.post(
+                  routes.value.addReaction(props.message.id).url,
+              );
         emit('reactions', response.message_id, response.reactions);
     } catch {
         toast.error(reaction.errors.emoji ?? t('chat.action_failed'));
@@ -247,7 +252,7 @@ const actionClass =
                 />
 
                 <AttachmentList
-                    :channel-id="channelId"
+                    :conversation="conversation"
                     :message-id="message.id"
                     :attachments="message.attachments"
                 />

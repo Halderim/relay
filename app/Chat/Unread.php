@@ -6,6 +6,7 @@ use App\Access\Authorisation;
 use App\Access\Permission;
 use App\Events\ReadMarkerMoved;
 use App\Models\Channel;
+use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\ReadMarker;
 use App\Models\Role;
@@ -32,36 +33,57 @@ class Unread
      */
     public function counts(Member $member, array $channelIds): array
     {
-        if ($channelIds === []) {
+        return $this->countIn($member, 'channel_id', $channelIds);
+    }
+
+    /**
+     * The same for the Member's Direct Conversations.
+     *
+     * @param  array<int, int>  $conversationIds
+     * @return array<int, array{unread: int, mentions: int}> keyed by Direct Conversation id
+     */
+    public function directCounts(Member $member, array $conversationIds): array
+    {
+        return $this->countIn($member, 'direct_conversation_id', $conversationIds);
+    }
+
+    /**
+     * @param  'channel_id'|'direct_conversation_id'  $column
+     * @param  array<int, int>  $ids
+     * @return array<int, array{unread: int, mentions: int}>
+     */
+    private function countIn(Member $member, string $column, array $ids): array
+    {
+        if ($ids === []) {
             return [];
         }
 
         $roleIds = $this->roleIds($member);
 
-        $rows = $this->unreadMessages($member, $channelIds)
-            ->selectRaw('messages.channel_id, count(*) as unread')
+        $rows = $this->unreadMessages($member, $column, $ids)
+            ->selectRaw("messages.{$column} as conversation_id, count(*) as unread")
             ->selectRaw(
                 'sum(case when exists ('.
                     'select 1 from mentions where mentions.message_id = messages.id and (mentions.member_id = ? or mentions.role_id in ('.implode(',', array_fill(0, count($roleIds), '?')).'))'.
                 ') then 1 else 0 end) as mentions',
                 [$member->id, ...$roleIds],
             )
-            ->groupBy('messages.channel_id')
+            ->groupBy("messages.{$column}")
             ->get();
 
         return $rows->mapWithKeys(fn (object $row): array => [
-            (int) $row->channel_id => ['unread' => (int) $row->unread, 'mentions' => (int) $row->mentions],
+            (int) $row->conversation_id => ['unread' => (int) $row->unread, 'mentions' => (int) $row->mentions],
         ])->all();
     }
 
     /**
-     * The Member's marker in the Channel: the id of the last Message they have read, or 0.
+     * The Member's marker in the Conversation: the id of the last Message they have read, or 0.
      */
-    public function lastRead(Member $member, Channel $channel): int
+    public function lastRead(Member $member, Conversation $conversation): int
     {
         return (int) ReadMarker::query()
             ->where('member_id', $member->id)
-            ->where('channel_id', $channel->id)
+            ->where($conversation->foreignKeyColumn(), $conversation->reference()['id'])
             ->value('last_read_message_id');
     }
 
@@ -69,12 +91,15 @@ class Unread
      * Move the marker forward to the Message (never back) and tell the Member's
      * other tabs.
      */
-    public function markRead(Member $member, Channel $channel, int $messageId): void
+    public function markRead(Member $member, Conversation $conversation, int $messageId): void
     {
-        $moved = DB::transaction(function () use ($member, $channel, $messageId): bool {
+        $column = $conversation->foreignKeyColumn();
+        $id = $conversation->reference()['id'];
+
+        $moved = DB::transaction(function () use ($member, $column, $id, $messageId): bool {
             $marker = ReadMarker::query()
                 ->where('member_id', $member->id)
-                ->where('channel_id', $channel->id)
+                ->where($column, $id)
                 ->lockForUpdate()
                 ->first();
 
@@ -82,9 +107,9 @@ class Unread
                 return false;
             }
 
-            $marker ??= tap(new ReadMarker, function (ReadMarker $marker) use ($member, $channel): void {
+            $marker ??= tap(new ReadMarker, function (ReadMarker $marker) use ($member, $column, $id): void {
                 $marker->member_id = $member->id;
-                $marker->channel_id = $channel->id;
+                $marker->{$column} = $id;
             });
             $marker->last_read_message_id = $messageId;
             $marker->save();
@@ -93,20 +118,29 @@ class Unread
         });
 
         if ($moved) {
-            rescue(function () use ($member, $channel, $messageId): void {
-                broadcast(new ReadMarkerMoved($member->id, $channel->id, $messageId));
+            rescue(function () use ($member, $conversation, $messageId): void {
+                broadcast(new ReadMarkerMoved($member->id, $conversation, $messageId));
             });
         }
     }
 
     /**
-     * The Members who may view the Channel, without the given one: who to tell
-     * about a new Message there.
+     * The Members who may read the Conversation, without the given one: who to
+     * tell about a new Message there. For a Direct Conversation, its participants.
      *
      * @return Collection<int, Member>
      */
-    public function viewers(Channel $channel, ?Member $except = null): Collection
+    public function viewers(Conversation $channel, ?Member $except = null): Collection
     {
+        if ($channel instanceof DirectConversation) {
+            return $channel->participants()
+                ->with('roles')
+                ->when($except !== null, fn ($query) => $query->whereKeyNot($except?->id))
+                ->get()
+                ->toBase();
+        }
+
+        /** @var Channel $channel */
         $channel->loadMissing('overrides');
 
         return Member::query()
@@ -119,20 +153,34 @@ class Unread
     }
 
     /**
-     * @param  array<int, int>  $channelIds
+     * Others' Messages after the Member's marker; without a marker, those since
+     * the Member joined the Instance (Channels) or the conversation (Direct Conversations).
+     *
+     * @param  'channel_id'|'direct_conversation_id'  $column
+     * @param  array<int, int>  $ids
      */
-    private function unreadMessages(Member $member, array $channelIds): Builder
+    private function unreadMessages(Member $member, string $column, array $ids): Builder
     {
-        return DB::table('messages')
-            ->leftJoin('read_markers', function (JoinClause $join) use ($member): void {
-                $join->on('read_markers.channel_id', '=', 'messages.channel_id')
+        $query = DB::table('messages')
+            ->leftJoin('read_markers', function (JoinClause $join) use ($member, $column): void {
+                $join->on("read_markers.{$column}", '=', "messages.{$column}")
                     ->where('read_markers.member_id', '=', $member->id);
             })
-            ->whereIn('messages.channel_id', $channelIds)
-            ->where(fn (Builder $query) => $query->whereNull('messages.member_id')->orWhere('messages.member_id', '!=', $member->id))
-            ->where(fn (Builder $query) => $query
-                ->where(fn (Builder $query) => $query->whereNotNull('read_markers.id')->whereColumn('messages.id', '>', 'read_markers.last_read_message_id'))
-                ->orWhere(fn (Builder $query) => $query->whereNull('read_markers.id')->where('messages.created_at', '>=', $member->created_at)));
+            ->whereIn("messages.{$column}", $ids)
+            ->where(fn (Builder $query) => $query->whereNull('messages.member_id')->orWhere('messages.member_id', '!=', $member->id));
+
+        if ($column === 'direct_conversation_id') {
+            $query->join('direct_conversation_member as joined', function (JoinClause $join) use ($member): void {
+                $join->on('joined.direct_conversation_id', '=', 'messages.direct_conversation_id')
+                    ->where('joined.member_id', '=', $member->id);
+            });
+        }
+
+        return $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query->whereNotNull('read_markers.id')->whereColumn('messages.id', '>', 'read_markers.last_read_message_id'))
+            ->orWhere(fn (Builder $query) => $column === 'direct_conversation_id'
+                ? $query->whereNull('read_markers.id')->whereColumn('messages.created_at', '>=', 'joined.joined_at')
+                : $query->whereNull('read_markers.id')->where('messages.created_at', '>=', $member->created_at)));
     }
 
     /**

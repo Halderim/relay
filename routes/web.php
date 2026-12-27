@@ -4,6 +4,9 @@ use App\Http\Controllers\Chat\AttachmentController;
 use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Controllers\Chat\ChannelOverrideController;
+use App\Http\Controllers\Chat\ConversationController;
+use App\Http\Controllers\Chat\DirectConversationController;
+use App\Http\Controllers\Chat\MemberSearchController;
 use App\Http\Controllers\Chat\MessageController;
 use App\Http\Controllers\Chat\ReactionController;
 use App\Http\Controllers\Joining\InviteController;
@@ -36,8 +39,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('channels', [ChannelController::class, 'store'])->name('channels.store');
     Route::get('channels/{channel}', [ChannelController::class, 'show'])->name('channels.show');
-    Route::post('channels/{channel}/typing', [ChannelController::class, 'typing'])->middleware('throttle:typing')->name('channels.typing');
-    Route::post('channels/{channel}/read', [ChannelController::class, 'read'])->middleware('throttle:reactions')->name('channels.read');
+    Route::post('channels/{channel}/typing', [ConversationController::class, 'typing'])->middleware('throttle:typing')->name('channels.typing');
+    Route::post('channels/{channel}/read', [ConversationController::class, 'read'])->middleware('throttle:reactions')->name('channels.read');
     Route::get('channels/{channel}/settings', [ChannelController::class, 'settings'])->name('channels.settings');
     Route::patch('channels/{channel}', [ChannelController::class, 'update'])->name('channels.update');
     Route::post('channels/{channel}/move', [ChannelController::class, 'move'])->name('channels.move');
@@ -68,6 +71,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('throttle:reactions')
             ->name('channels.messages.attachments.index');
     });
+
+    // Direct Conversations: the same Message routes as Channels, on the same controllers.
+    Route::post('direct', [DirectConversationController::class, 'store'])->middleware('throttle:invites')->name('direct.store');
+    Route::get('direct/{conversation}', [DirectConversationController::class, 'show'])->name('direct.show');
+    Route::post('direct/{conversation}/participants', [DirectConversationController::class, 'addParticipants'])->name('direct.participants.store');
+    Route::delete('direct/{conversation}/participants', [DirectConversationController::class, 'leave'])->name('direct.leave');
+    Route::post('direct/{conversation}/typing', [ConversationController::class, 'typing'])->middleware('throttle:typing')->name('direct.typing');
+    Route::post('direct/{conversation}/read', [ConversationController::class, 'read'])->middleware('throttle:reactions')->name('direct.read');
+    Route::post('direct/{conversation}/messages', [MessageController::class, 'store'])
+        ->middleware('throttle:messages')
+        ->name('direct.messages.store');
+
+    Route::scopeBindings()->group(function () {
+        Route::patch('direct/{conversation}/messages/{message}', [MessageController::class, 'update'])
+            ->middleware('throttle:messages')
+            ->name('direct.messages.update');
+        Route::delete('direct/{conversation}/messages/{message}', [MessageController::class, 'destroy'])
+            ->name('direct.messages.destroy');
+        Route::post('direct/{conversation}/messages/{message}/reactions', [ReactionController::class, 'store'])
+            ->middleware('throttle:reactions')
+            ->name('direct.messages.reactions.store');
+        Route::delete('direct/{conversation}/messages/{message}/reactions', [ReactionController::class, 'destroy'])
+            ->middleware('throttle:reactions')
+            ->name('direct.messages.reactions.destroy');
+        Route::get('direct/{conversation}/messages/{message}/attachments', [AttachmentController::class, 'index'])
+            ->middleware('throttle:reactions')
+            ->name('direct.messages.attachments.index');
+    });
+
+    Route::get('members/search', MemberSearchController::class)->middleware('throttle:reactions')->name('members.search');
 
     // Signed and short-lived; the controller also checks that the viewer can see the Message.
     Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])

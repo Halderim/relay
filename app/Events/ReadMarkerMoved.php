@@ -2,12 +2,13 @@
 
 namespace App\Events;
 
+use App\Chat\Conversation;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * The Member read a Channel up to a Message, so their other tabs clear its unread marker.
+ * The Member read a Channel or Direct Conversation up to a Message, so their other tabs clear its unread marker.
  */
 class ReadMarkerMoved implements ShouldBroadcastNow
 {
@@ -15,7 +16,7 @@ class ReadMarkerMoved implements ShouldBroadcastNow
 
     public function __construct(
         public readonly int $memberId,
-        public readonly int $channelId,
+        public readonly Conversation $conversation,
         public readonly int $lastReadMessageId,
     ) {}
 
@@ -30,10 +31,10 @@ class ReadMarkerMoved implements ShouldBroadcastNow
     }
 
     /**
-     * @return array{channel_id: int, last_read_message_id: int}
+     * @return array{type: string, id: int, last_read_message_id: int}
      */
     public function broadcastWith(): array
     {
-        return ['channel_id' => $this->channelId, 'last_read_message_id' => $this->lastReadMessageId];
+        return [...$this->conversation->reference(), 'last_read_message_id' => $this->lastReadMessageId];
     }
 }

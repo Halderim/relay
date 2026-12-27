@@ -42,7 +42,7 @@ class Mentions
 
     /**
      * Store the Message's Mentions as its body now reads, and return the Members
-     * newly Mentioned (directly or through a Role) who may view the Channel,
+     * newly Mentioned (directly or through a Role) who may read the Conversation,
      * without the author: the ones to notify.
      *
      * @return Collection<int, Member>
@@ -56,6 +56,7 @@ class Mentions
         $roleNames = array_diff($names, $members->keys()->all());
 
         $roles = collect();
+        // In a Channel its Overrides apply; in a Direct Conversation the Instance-wide Permission.
         if ($roleNames !== [] && $this->authorisation->can($author, Permission::MentionRoles, $message->channel)) {
             $roles = Role::query()->get()
                 ->filter(fn (Role $role): bool => in_array($role->mentionName(), $roleNames, true))
@@ -75,8 +76,8 @@ class Mentions
     }
 
     /**
-     * Everyone the Message's stored Mentions reach and who may view its Channel,
-     * without the author.
+     * Everyone the Message's stored Mentions reach and who may read its Channel or
+     * Direct Conversation, without the author.
      *
      * @return Collection<int, Member>
      */
@@ -101,7 +102,14 @@ class Mentions
                 ->orWhereHas('roles', fn ($query) => $query->whereIn('roles.id', $roleIds)));
         }
 
-        $channel = $message->channel->loadMissing('overrides');
+        // In a Direct Conversation only its participants can be reached, @everyone included.
+        if ($message->direct_conversation_id !== null) {
+            return $query->whereHas('directConversations', fn ($query) => $query->whereKey($message->direct_conversation_id))
+                ->get()
+                ->toBase();
+        }
+
+        $channel = $message->channel?->loadMissing('overrides');
 
         return $query->get()
             ->filter(fn (Member $member): bool => $this->authorisation->can($member, Permission::ViewChannel, $channel))

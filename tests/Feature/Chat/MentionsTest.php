@@ -104,7 +104,8 @@ describe('notifying', function () {
             return mentionedIn($event) === [$this->ada->id]
                 && $event->broadcastOn()[0]->name === 'private-members.'.$this->ada->id
                 && $event->broadcastAs() === 'mention.received'
-                && $payload['channel_id'] === $this->channel->id
+                && $payload['type'] === 'channel' && $payload['id'] === $this->channel->id
+                && $payload['name'] === $this->channel->name
                 && $payload['excerpt'] === 'hey @ada, lunch?'
                 && $payload['author'] === $this->bob->display_name;
         });

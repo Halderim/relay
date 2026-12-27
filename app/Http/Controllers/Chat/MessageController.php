@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Chat;
 
 use App\Attachments\Attachments;
+use App\Chat\Conversation;
 use App\Chat\Mentions;
 use App\Chat\Unread;
-use App\Events\ChannelActivity;
+use App\Events\ConversationActivity;
 use App\Events\MemberMentioned;
 use App\Events\MessageDeleted;
 use App\Events\MessageEdited;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Chat\StoreMessageRequest;
 use App\Http\Resources\MessageResource;
 use App\Models\Channel;
+use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
 use Illuminate\Http\JsonResponse;
@@ -34,16 +36,16 @@ class MessageController extends Controller
         private readonly Attachments $attachments,
     ) {}
 
-    public function store(StoreMessageRequest $request, Channel $channel): RedirectResponse
+    public function store(StoreMessageRequest $request, Conversation $conversation): RedirectResponse
     {
         /** @var Member $author */
         $author = $request->user();
 
-        $message = $channel->messages()->make(['body' => $request->string('body')->toString()]);
+        $message = $conversation->messages()->make(['body' => $request->string('body')->toString()]);
         $message->author()->associate($author);
 
         if ($request->filled('reply_to_id')) {
-            $message->replyingTo($channel->messages()->findOrFail($request->integer('reply_to_id')));
+            $message->replyingTo($conversation->messages()->findOrFail($request->integer('reply_to_id')));
         }
 
         /** @var array<int, UploadedFile> $files */
@@ -63,21 +65,21 @@ class MessageController extends Controller
 
         $mentioned = $this->mentions->sync($message, $author);
         // Writing in a Channel means having read it.
-        $this->unread->markRead($author, $channel, $message->id);
+        $this->unread->markRead($author, $conversation, $message->id);
 
         self::broadcast(new MessagePosted($message));
         $this->tellViewers($message, $author, $mentioned);
 
-        return to_route('channels.show', $channel);
+        return redirect()->to(self::showUrl($conversation));
     }
 
     /**
      * Overwrite the body of one's own Message. Answers with the updated Message,
      * which the client puts in place of the old one.
      */
-    public function update(Request $request, Channel $channel, Message $message): JsonResponse
+    public function update(Request $request, Conversation $conversation, Message $message): JsonResponse
     {
-        Gate::authorize('view', $channel);
+        Gate::authorize('view', $conversation);
         Gate::authorize('update', $message);
 
         // A Message of only Attachments may stay without text.
@@ -106,14 +108,14 @@ class MessageController extends Controller
     /**
      * Erase one's own Message for good (ADR 0004).
      */
-    public function destroy(Channel $channel, Message $message): JsonResponse
+    public function destroy(Conversation $conversation, Message $message): JsonResponse
     {
-        Gate::authorize('view', $channel);
+        Gate::authorize('view', $conversation);
         Gate::authorize('delete', $message);
 
         $message->delete();
 
-        self::broadcast(new MessageDeleted($channel->id, $message->id));
+        self::broadcast(new MessageDeleted($conversation, $message->id));
 
         return response()->json(['id' => $message->id]);
     }
@@ -125,15 +127,31 @@ class MessageController extends Controller
      */
     private function tellViewers(Message $message, Member $author, Collection $mentioned): void
     {
-        $viewers = $this->unread->viewers($message->channel, $author)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $conversation = $message->conversation();
+        $viewers = $this->unread->viewers($conversation, $author)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
         if ($viewers !== []) {
-            self::broadcast(new ChannelActivity($viewers, $message->channel_id, $message->id));
+            self::broadcast(new ConversationActivity($viewers, $message));
+        }
+
+        // Sidebar order of Direct Conversations.
+        if ($conversation instanceof DirectConversation) {
+            $conversation->forceFill(['last_message_at' => $message->created_at])->save();
         }
 
         if ($mentioned->isNotEmpty()) {
             self::broadcast(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
         }
+    }
+
+    /**
+     * The page of a Channel or Direct Conversation.
+     */
+    public static function showUrl(Conversation $conversation): string
+    {
+        return $conversation instanceof Channel
+            ? route('channels.show', $conversation)
+            : route('direct.show', $conversation);
     }
 
     /**

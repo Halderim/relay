@@ -7,10 +7,10 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * A new Message in a Channel, told to each Member who may view it on their own
- * channel, so their sidebar can mark it unread. Carries no content.
+ * Members were added to a Direct Conversation (or started one): told on their
+ * own channels, so it appears in their sidebar without a reload.
  */
-class ChannelActivity implements ShouldBroadcastNow
+class DirectConversationJoined implements ShouldBroadcastNow
 {
     use Dispatchable;
 
@@ -19,13 +19,10 @@ class ChannelActivity implements ShouldBroadcastNow
      */
     public function __construct(
         public readonly array $memberIds,
-        public readonly int $channelId,
-        public readonly int $messageId,
+        public readonly int $conversationId,
     ) {}
 
     /**
-     * One event for all of them; the broadcaster sends it in batches of 100 channels.
-     *
      * @return array<int, PrivateChannel>
      */
     public function broadcastOn(): array
@@ -35,14 +32,14 @@ class ChannelActivity implements ShouldBroadcastNow
 
     public function broadcastAs(): string
     {
-        return 'unread.updated';
+        return 'direct.joined';
     }
 
     /**
-     * @return array{channel_id: int, message_id: int}
+     * @return array{id: int}
      */
     public function broadcastWith(): array
     {
-        return ['channel_id' => $this->channelId, 'message_id' => $this->messageId];
+        return ['id' => $this->conversationId];
     }
 }

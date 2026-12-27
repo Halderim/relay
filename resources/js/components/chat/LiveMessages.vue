@@ -2,6 +2,8 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { nextTick } from 'vue';
+import { broadcastName } from '@/lib/conversation';
+import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import {
     addReaction,
@@ -13,12 +15,12 @@ import {
 import type { Message } from '@/types';
 
 /**
- * Applies what happens in the open Channel to its history as it arrives: new,
+ * Applies what happens in the open Conversation to its history as it arrives: new,
  * edited and deleted Messages, and added and removed Reactions. Render
- * it keyed by the Channel id, so switching Channels leaves the old subscription.
+ * it keyed by the Conversation, so switching leaves the old subscription.
  */
 const props = defineProps<{
-    channelId: number;
+    conversation: ConversationRef;
 }>();
 
 const page = usePage();
@@ -27,7 +29,7 @@ if (page.props.reverb) {
     ensureEcho(page.props.reverb.key);
 
     useEcho<{ message: Message }>(
-        `channels.${props.channelId}`,
+        broadcastName(props.conversation),
         '.message.posted',
         async ({ message }) => {
             const root = document.documentElement;
@@ -50,7 +52,7 @@ if (page.props.reverb) {
         member_id: number;
         emoji: string;
     };
-    const channel = `channels.${props.channelId}`;
+    const channel = broadcastName(props.conversation);
 
     useEcho<{ message: Message }>(channel, '.message.edited', ({ message }) =>
         router.replaceProp('messages.data', (messages: Message[]) =>
