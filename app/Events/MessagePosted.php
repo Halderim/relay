@@ -35,6 +35,6 @@ class MessagePosted implements ShouldBroadcastNow
      */
     public function broadcastWith(): array
     {
-        return ['message' => (new MessageResource($this->message->loadMissing('author')))->resolve()];
+        return ['message' => (new MessageResource($this->message->loadMissing(Message::displayRelations())))->resolve()];
     }
 }

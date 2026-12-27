@@ -4,9 +4,11 @@ namespace App\Models;
 
 use Database\Factories\MessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -15,18 +17,29 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $channel_id
  * @property int|null $member_id
+ * @property int|null $reply_to_id
+ * @property bool $is_reply
  * @property string $body
  * @property Carbon|null $edited_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Channel $channel
  * @property-read Member|null $author
+ * @property-read Message|null $replyTo
+ * @property-read Collection<int, Reaction> $reactions
  */
 #[Fillable(['body'])]
 class Message extends Model
 {
     /** @use HasFactory<MessageFactory> */
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_reply' => false,
+    ];
 
     /**
      * @return BelongsTo<Channel, $this>
@@ -47,12 +60,65 @@ class Message extends Model
     }
 
     /**
+     * The earlier Message this one answers, or null if it isn't a Reply or the
+     * original was deleted (see is_reply).
+     *
+     * @return BelongsTo<Message, $this>
+     */
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(Message::class, 'reply_to_id');
+    }
+
+    /**
+     * @return HasMany<Reaction, $this>
+     */
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(Reaction::class);
+    }
+
+    /**
+     * Answer an earlier Message.
+     */
+    public function replyingTo(Message $original): static
+    {
+        $this->replyTo()->associate($original);
+        $this->is_reply = true;
+
+        return $this;
+    }
+
+    /**
+     * Overwrite the body. No history is kept (ADR 0004), only the edited marker.
+     */
+    public function edit(string $body): void
+    {
+        if ($body === $this->body) {
+            return;
+        }
+
+        $this->forceFill(['body' => $body, 'edited_at' => now()])->save();
+    }
+
+    /**
+     * The relations a Message needs to be shown in history or sent live.
+     *
+     * @return list<string>
+     */
+    public static function displayRelations(): array
+    {
+        return ['author', 'replyTo.author', 'reactions'];
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
             'edited_at' => 'datetime',
+            'is_reply' => 'boolean',
         ];
     }
 }

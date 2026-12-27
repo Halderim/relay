@@ -1,20 +1,43 @@
 <script setup lang="ts">
-import { Head, InfiniteScroll, Link } from '@inertiajs/vue3';
+import { Head, InfiniteScroll, Link, router } from '@inertiajs/vue3';
 import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import { Hash, Settings } from '@lucide/vue';
-import { computed, nextTick } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MessageComposer from '@/components/chat/MessageComposer.vue';
 import MessageItem from '@/components/chat/MessageItem.vue';
 import { useTranslations } from '@/composables/useTranslations';
+import {
+    removeMessage,
+    replaceMessage,
+    setReactions,
+} from '@/lib/messageUpdates';
 import type { Channel, Message } from '@/types';
 
 const props = defineProps<{
     channel: Channel;
     canPost: boolean;
     canManage: boolean;
+    canReact: boolean;
     messages: { data: Message[] };
 }>();
+
+const replyTo = ref<Message | null>(null);
+
+// The acting Member's own changes, from the responses; others' arrive live.
+function apply(update: (messages: Message[]) => Message[]): void {
+    router.replaceProp('messages.data', (messages: Message[]) =>
+        update(messages),
+    );
+}
+
+function onDeleted(id: number): void {
+    apply((messages) => removeMessage(messages, id));
+
+    if (replyTo.value?.id === id) {
+        replyTo.value = null;
+    }
+}
 
 const { t } = useTranslations();
 
@@ -95,6 +118,18 @@ async function scrollToNewest(): Promise<void> {
                 v-for="message in history"
                 :key="message.id"
                 :message="message"
+                :channel-id="channel.id"
+                :can-post="canPost"
+                :can-react="canReact"
+                @reply="replyTo = $event"
+                @edited="
+                    (edited) => apply((all) => replaceMessage(all, edited))
+                "
+                @deleted="onDeleted"
+                @reactions="
+                    (id, reactions) =>
+                        apply((all) => setReactions(all, id, reactions))
+                "
             />
 
             <p
@@ -112,7 +147,9 @@ async function scrollToNewest(): Promise<void> {
             :key="channel.id"
             class="sticky bottom-0 bg-background"
             :channel="channel"
+            :reply-to="replyTo"
             @posted="scrollToNewest"
+            @cancel-reply="replyTo = null"
         />
         <p
             v-else

@@ -50,4 +50,9 @@ class ChannelPolicy
         return $this->authorisation->can($member, Permission::ViewChannel, $channel)
             && $this->authorisation->can($member, Permission::PostMessages, $channel);
     }
+
+    public function react(Member $member, Channel $channel): bool
+    {
+        return $this->authorisation->can($member, Permission::AddReactions, $channel);
+    }
 }

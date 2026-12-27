@@ -75,6 +75,9 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('minute:'.$member->id)->response($tooFast),
             ];
         });
+
+        // Reacting is a click, so allow more than posting, but not a script toggling emoji.
+        RateLimiter::for('reactions', fn (Request $request): Limit => Limit::perMinute(60)->by('reactions:'.$request->user()?->getAuthIdentifier()));
     }
 
     /**
