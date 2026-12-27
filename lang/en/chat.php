@@ -72,5 +72,10 @@ return [
     'too_many_reactions' => 'This Message already has as many different Reactions as it can take.',
     'action_failed' => 'That didn\'t work. Reload the page and try again.',
     'not_an_emoji' => 'Reactions are single emoji.',
+    'unread' => 'Unread Messages',
+    'unread_mentions' => ':count unread Mentions',
+    'new_messages' => 'New',
+    'mentioned_in' => 'Mentioned in #:channel',
+    'enable_notifications' => 'Turn on notifications',
     'rate_limited' => 'You are posting too fast. Try again in :seconds seconds.',
 ];

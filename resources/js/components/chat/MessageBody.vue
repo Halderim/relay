@@ -4,10 +4,12 @@ import { renderMessage } from '@/lib/markdown';
 
 const props = defineProps<{
     body: string;
+    /** Lowercased Mention names that refer to the reader. */
+    ownMentions?: string[];
 }>();
 
 // renderMessage sanitises its output, so v-html only ever sees the allowed subset.
-const html = computed(() => renderMessage(props.body));
+const html = computed(() => renderMessage(props.body, props.ownMentions));
 
 function reveal(event: Event): void {
     const spoiler = (event.target as HTMLElement).closest('.spoiler');

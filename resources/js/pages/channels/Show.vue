@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, InfiniteScroll, Link, router } from '@inertiajs/vue3';
+import { Head, InfiniteScroll, Link, router, usePage } from '@inertiajs/vue3';
 import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import { Hash, Settings } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
@@ -19,8 +19,27 @@ const props = defineProps<{
     canPost: boolean;
     canManage: boolean;
     canReact: boolean;
+    /** The last Message read before opening the Channel; 0 without a read marker. */
+    lastReadId: number;
     messages: { data: Message[] };
 }>();
+
+const page = usePage();
+
+/** The first Message someone else wrote after the read marker, marked "New". */
+const firstUnreadId = computed(() => {
+    if (props.lastReadId === 0) {
+        return null;
+    }
+
+    return (
+        history.value.find(
+            (message) =>
+                message.id > props.lastReadId &&
+                message.author?.id !== page.props.auth.member.id,
+        )?.id ?? null
+    );
+});
 
 const replyTo = ref<Message | null>(null);
 
@@ -114,23 +133,31 @@ async function scrollToNewest(): Promise<void> {
                 </p>
             </template>
 
-            <MessageItem
-                v-for="message in history"
-                :key="message.id"
-                :message="message"
-                :channel-id="channel.id"
-                :can-post="canPost"
-                :can-react="canReact"
-                @reply="replyTo = $event"
-                @edited="
-                    (edited) => apply((all) => replaceMessage(all, edited))
-                "
-                @deleted="onDeleted"
-                @reactions="
-                    (id, reactions) =>
-                        apply((all) => setReactions(all, id, reactions))
-                "
-            />
+            <template v-for="message in history" :key="message.id">
+                <div
+                    v-if="message.id === firstUnreadId"
+                    class="my-1 flex items-center gap-2 px-4 text-xs font-semibold text-red-600"
+                    role="separator"
+                >
+                    <span class="h-px flex-1 bg-red-600/40" />
+                    {{ t('chat.new_messages') }}
+                </div>
+                <MessageItem
+                    :message="message"
+                    :channel-id="channel.id"
+                    :can-post="canPost"
+                    :can-react="canReact"
+                    @reply="replyTo = $event"
+                    @edited="
+                        (edited) => apply((all) => replaceMessage(all, edited))
+                    "
+                    @deleted="onDeleted"
+                    @reactions="
+                        (id, reactions) =>
+                            apply((all) => setReactions(all, id, reactions))
+                    "
+                />
+            </template>
 
             <p
                 v-if="history.length === 0"

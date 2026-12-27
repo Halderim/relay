@@ -12,3 +12,8 @@ Broadcast::channel('App.Models.Member.{id}', function (Member $member, $id) {
 Broadcast::channel('channels.{channel}', function (Member $member, Channel $channel) {
     return $member->can('view', $channel);
 });
+
+// Each Member's own channel: unread updates, Mentions and read markers from their other tabs.
+Broadcast::channel('members.{id}', function (Member $member, $id) {
+    return (int) $member->id === (int) $id;
+});

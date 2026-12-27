@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Chat;
 
+use App\Chat\Mentions;
+use App\Chat\Unread;
+use App\Events\ChannelActivity;
+use App\Events\MemberMentioned;
 use App\Events\MessageDeleted;
 use App\Events\MessageEdited;
 use App\Events\MessagePosted;
@@ -14,10 +18,16 @@ use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 class MessageController extends Controller
 {
+    public function __construct(
+        private readonly Mentions $mentions,
+        private readonly Unread $unread,
+    ) {}
+
     public function store(StoreMessageRequest $request, Channel $channel): RedirectResponse
     {
         /** @var Member $author */
@@ -32,7 +42,12 @@ class MessageController extends Controller
 
         $message->save();
 
+        $mentioned = $this->mentions->sync($message, $author);
+        // Writing in a Channel means having read it.
+        $this->unread->markRead($author, $channel, $message->id);
+
         self::broadcast(new MessagePosted($message));
+        $this->tellViewers($message, $author, $mentioned);
 
         return to_route('channels.show', $channel);
     }
@@ -48,10 +63,19 @@ class MessageController extends Controller
 
         $request->validate(['body' => ['required', 'string', 'max:4000']], attributes: ['body' => __('chat.message')]);
 
+        /** @var Member $author */
+        $author = $request->user();
+
         $message->edit($request->string('body')->toString());
+        // Only Members the edit newly Mentions are notified.
+        $mentioned = $this->mentions->sync($message, $author);
         $message->load(Message::displayRelations());
 
         self::broadcast(new MessageEdited($message));
+
+        if ($mentioned->isNotEmpty()) {
+            self::broadcast(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
+        }
 
         return response()->json(['message' => (new MessageResource($message))->resolve()]);
     }
@@ -69,6 +93,24 @@ class MessageController extends Controller
         self::broadcast(new MessageDeleted($channel->id, $message->id));
 
         return response()->json(['id' => $message->id]);
+    }
+
+    /**
+     * Mark the Channel unread for everyone else who may see it, and notify the Mentioned.
+     *
+     * @param  Collection<int, Member>  $mentioned
+     */
+    private function tellViewers(Message $message, Member $author, Collection $mentioned): void
+    {
+        $viewers = $this->unread->viewers($message->channel, $author)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        if ($viewers !== []) {
+            self::broadcast(new ChannelActivity($viewers, $message->channel_id, $message->id));
+        }
+
+        if ($mentioned->isNotEmpty()) {
+            self::broadcast(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
+        }
     }
 
     /**

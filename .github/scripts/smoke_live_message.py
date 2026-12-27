@@ -6,6 +6,8 @@ Needs the `websockets` package. Logs in as the given Member (the Owner, after
 Setup), creates a Category and a Channel, subscribes to the Channel's private
 broadcast channel the way Echo does, then posts a Reply, edits it, reacts to it,
 takes the Reaction back and deletes it, waiting for each broadcast to arrive.
+Finally a second Member joins through an Invite and Mentions the Owner, who
+must get the unread update and the Mention on their own broadcast channel.
 """
 
 import html
@@ -22,9 +24,6 @@ from websockets.sync.client import connect
 
 BASE, EMAIL, PASSWORD = sys.argv[1:4]
 
-jar = http.cookiejar.CookieJar()
-
-
 class KeepRedirects(urllib.request.HTTPRedirectHandler):
     """Return redirects as they are, so their Location can be checked."""
 
@@ -32,14 +31,30 @@ class KeepRedirects(urllib.request.HTTPRedirectHandler):
         return None
 
 
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), KeepRedirects)
+def browser():
+    """A cookie jar and opener: one signed-in person."""
+    jar = http.cookiejar.CookieJar()
+    return jar, urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), KeepRedirects)
+
+
+jar, opener = browser()
 
 
 def xsrf() -> str:
     return urllib.parse.unquote(next(c.value for c in jar if c.name == "XSRF-TOKEN"))
 
 
-def request(method: str, path: str, form: dict | None = None, payload: dict | None = None):
+def request(method: str, path: str, form: dict | None = None, payload: dict | None = None, as_=None):
+    """A request as the Owner, or as another browser() given in as_."""
+    global jar, opener
+    if as_ is not None:
+        saved = jar, opener
+        jar, opener = as_
+        try:
+            return request(method, path, form, payload)
+        finally:
+            jar, opener = saved
+
     headers = {"Accept": "text/html"}
     data = None
 
@@ -79,6 +94,15 @@ def inertia_page(body: str) -> dict:
     return json.loads(html.unescape(match.group(1)))
 
 
+def subscribe(socket, socket_id: str, channel_name: str) -> None:
+    status, _, body = request(
+        "POST", "/broadcasting/auth", payload={"socket_id": socket_id, "channel_name": channel_name}
+    )
+    assert status == 200, f"authorising {channel_name} returned {status}: {body}"
+    socket.send(json.dumps({"event": "pusher:subscribe", "data": {"channel": channel_name, "auth": json.loads(body)["auth"]}}))
+    receive(socket, "pusher_internal:subscription_succeeded")
+
+
 def receive(socket, wanted: str, timeout: float = 15) -> dict:
     deadline = time.monotonic() + timeout
 
@@ -109,20 +133,16 @@ print("channel", channel_id, flush=True)
 # The client gets the Reverb key at runtime from the page.
 status, _, body = request("GET", f"/channels/{channel_id}")
 assert status == 200, f"opening the Channel returned {status}"
-key = inertia_page(body)["props"]["reverb"]["key"]
+props = inertia_page(body)["props"]
+key = props["reverb"]["key"]
+owner_id = props["auth"]["member"]["id"]
+owner_username = props["auth"]["member"]["username"]
 
 ws_base = BASE.replace("http://", "ws://", 1).replace("https://", "wss://", 1)
 with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=false", open_timeout=15) as socket:
     socket_id = receive(socket, "pusher:connection_established")["socket_id"]
 
-    channel_name = f"private-channels.{channel_id}"
-    status, _, body = request(
-        "POST", "/broadcasting/auth", payload={"socket_id": socket_id, "channel_name": channel_name}
-    )
-    assert status == 200, f"channel authorisation returned {status}: {body}"
-
-    socket.send(json.dumps({"event": "pusher:subscribe", "data": {"channel": channel_name, "auth": json.loads(body)["auth"]}}))
-    receive(socket, "pusher_internal:subscription_succeeded")
+    subscribe(socket, socket_id, f"private-channels.{channel_id}")
 
     text = f"smoke {time.time()}"
     expect_redirect(request("POST", f"/channels/{channel_id}/messages", form={"body": text}), f"/channels/{channel_id}")
@@ -157,4 +177,39 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     assert status == 200, f"deleting returned {status}"
     assert receive(socket, "message.deleted")["id"] == reply["id"]
 
-print("Received posting, editing, Reactions and deleting over the WebSocket.")
+    # A second Member, through an Invite, Mentions the Owner.
+    expect_redirect(request("POST", "/invites", form={"max_uses": 1}))
+    status, _, body = request("GET", "/invites")
+    invite_url = inertia_page(body)["props"]["invites"][0]["url"]
+    invite_path = urllib.parse.urlparse(invite_url).path
+
+    other = browser()
+    request("GET", invite_path, as_=other)
+    password = PASSWORD + "-2"
+    expect_redirect(
+        request(
+            "POST",
+            invite_path,
+            form={
+                "email": "smoke-second@example.com",
+                "username": "smoke_second",
+                "display_name": "Second",
+                "password": password,
+                "password_confirmation": password,
+            },
+            as_=other,
+        ),
+        "/dashboard",
+    )
+
+    subscribe(socket, socket_id, f"private-members.{owner_id}")
+    expect_redirect(
+        request("POST", f"/channels/{channel_id}/messages", form={"body": f"hi @{owner_username}"}, as_=other),
+        f"/channels/{channel_id}",
+    )
+    activity = receive(socket, "unread.updated")
+    assert activity["channel_id"] == channel_id, f"unread update for {activity!r}"
+    mention = receive(socket, "mention.received")
+    assert mention["channel_id"] == channel_id and mention["author"] == "Second", f"received {mention!r}"
+
+print("Received posting, editing, Reactions, deleting, unread updates and a Mention over the WebSocket.")

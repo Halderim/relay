@@ -139,8 +139,62 @@ function spoiler(state: StateInline, silent: boolean): boolean {
     return true;
 }
 
+const AT = 0x40;
+const MENTION = /^@([A-Za-z0-9_][A-Za-z0-9_-]{0,63})/;
+
+/**
+ * @name as a highlighted Mention, by the same rule the server parses them with
+ * (App\Chat\Mentions): not inside a word, so email addresses stay text.
+ */
+function mention(state: StateInline, silent: boolean): boolean {
+    const start = state.pos;
+
+    if (state.src.charCodeAt(start) !== AT) {
+        return false;
+    }
+
+    const before = start > 0 ? state.src[start - 1] : '';
+
+    if (before && /[\p{L}\p{N}_@./-]/u.test(before)) {
+        return false;
+    }
+
+    const match = MENTION.exec(state.src.slice(start, state.posMax));
+
+    if (!match) {
+        return false;
+    }
+
+    const name = match[1].replace(/-+$/, '');
+
+    if (!silent) {
+        const token = state.push('mention', 'span', 0);
+        token.content = name;
+    }
+
+    state.pos = start + 1 + name.length;
+
+    return true;
+}
+
 md.inline.ruler.at('text', text);
 md.inline.ruler.before('text', 'spoiler', spoiler);
+md.inline.ruler.before('text', 'mention', mention);
+
+md.renderer.rules.mention = (tokens, index, _options, env) => {
+    const name = tokens[index].content;
+    const own =
+        (env as RenderEnv | undefined)?.ownMentions?.includes(
+            name.toLowerCase(),
+        ) ?? false;
+
+    return `<span class="mention${own ? ' mention-own' : ''}">@${md.utils.escapeHtml(name)}</span>`;
+};
+
+type RenderEnv = {
+    /** Lowercased names that Mention the reader: their Username, Roles and "everyone". */
+    ownMentions?: string[];
+};
 
 // Links open in a new tab and pass on neither the opener nor any ranking.
 const renderToken = md.renderer.renderToken.bind(md.renderer);
@@ -170,8 +224,14 @@ const SANITIZE_OPTIONS = {
 };
 
 /**
- * The sanitised HTML for a Message body.
+ * The sanitised HTML for a Message body. Mentions of any of ownMentions are
+ * highlighted as meant for the reader.
  */
-export function renderMessage(body: string): string {
-    return DOMPurify.sanitize(md.render(body), SANITIZE_OPTIONS);
+export function renderMessage(
+    body: string,
+    ownMentions: string[] = [],
+): string {
+    const env: RenderEnv = { ownMentions };
+
+    return DOMPurify.sanitize(md.render(body, env), SANITIZE_OPTIONS);
 }
