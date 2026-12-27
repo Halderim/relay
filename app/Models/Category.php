@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A named group of Channels in the sidebar.
@@ -34,6 +36,41 @@ class Category extends Model
             'name' => $name,
             'position' => (static::query()->max('position') ?? -1) + 1,
         ]);
+    }
+
+    /**
+     * Swap places with the neighbouring Category above or below.
+     */
+    public function move(string $direction): void
+    {
+        static::reorder(static::query()->ordered()->get(), $this, $direction);
+    }
+
+    /**
+     * Moves one of the ordered models one place up or down and numbers them all from 0.
+     *
+     * @template TModel of Category|Channel
+     *
+     * @param  Collection<int, TModel>  $ordered
+     * @param  TModel  $model
+     */
+    public static function reorder(Collection $ordered, Model $model, string $direction): void
+    {
+        $models = $ordered->values()->all();
+        $index = array_search($model->getKey(), array_map(fn (Model $m) => $m->getKey(), $models), true);
+        $target = $direction === 'up' ? $index - 1 : $index + 1;
+
+        if ($index === false || ! isset($models[$target])) {
+            return;
+        }
+
+        [$models[$index], $models[$target]] = [$models[$target], $models[$index]];
+
+        DB::transaction(function () use ($models): void {
+            foreach ($models as $position => $sibling) {
+                $sibling->forceFill(['position' => $position])->save();
+            }
+        });
     }
 
     /**

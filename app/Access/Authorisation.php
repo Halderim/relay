@@ -3,9 +3,9 @@
 namespace App\Access;
 
 use App\Models\Channel;
+use App\Models\ChannelOverride;
 use App\Models\Member;
 use App\Models\Role;
-use Illuminate\Support\Collection;
 use WeakMap;
 
 /**
@@ -25,9 +25,9 @@ class Authorisation
     private static ?WeakMap $everyone = null;
 
     /**
-     * The union of the Permissions of the Member's Roles, Everyone included. In a
-     * Channel, its Channel Overrides will apply on top of that (ticket 07); until
-     * then a Channel grants exactly what the Instance-wide Roles grant.
+     * Resolution order: the union of the Permissions of the Member's Roles, Everyone
+     * included. In a Channel, then Everyone's Channel Override, then the Channel
+     * Overrides of the Member's other Roles, where an allow wins over a deny.
      */
     public function can(Member $member, Permission $permission, ?Channel $channel = null): bool
     {
@@ -35,7 +35,35 @@ class Authorisation
             return true;
         }
 
-        return $this->roles($member)->contains(fn (Role $role): bool => $role->grants($permission));
+        $everyone = $this->everyone($member);
+        $granted = $member->roles->contains(fn (Role $role): bool => $role->grants($permission))
+            || $everyone->grants($permission);
+
+        if ($channel === null || ! $permission->isChannelScoped()) {
+            return $granted;
+        }
+
+        $overrides = $channel->overrides->keyBy('role_id');
+
+        $own = $overrides->get($everyone->id);
+        if ($own?->denies($permission)) {
+            $granted = false;
+        }
+        if ($own?->allows($permission)) {
+            $granted = true;
+        }
+
+        $others = $member->roles->map(fn (Role $role): ?ChannelOverride => $overrides->get($role->id))->filter();
+
+        if ($others->contains(fn (ChannelOverride $override): bool => $override->allows($permission))) {
+            return true;
+        }
+
+        if ($others->contains(fn (ChannelOverride $override): bool => $override->denies($permission))) {
+            return false;
+        }
+
+        return $granted;
     }
 
     /**
@@ -64,14 +92,10 @@ class Authorisation
         return $this->rank($member) > $role->rank;
     }
 
-    /**
-     * @return Collection<int, Role>
-     */
-    private function roles(Member $member): Collection
+    private function everyone(Member $member): Role
     {
         self::$everyone ??= new WeakMap;
-        self::$everyone[$member] ??= Role::everyone();
 
-        return $member->roles->toBase()->push(self::$everyone[$member]);
+        return self::$everyone[$member] ??= Role::everyone();
     }
 }

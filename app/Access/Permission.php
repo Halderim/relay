@@ -21,6 +21,31 @@ enum Permission: string
     case StartDirectConversations = 'start_direct_conversations';
     case AccessAdminPanel = 'access_admin_panel';
 
+    /**
+     * Whether a Channel Override can allow or deny it. The others only make sense
+     * for the whole Instance.
+     */
+    public function isChannelScoped(): bool
+    {
+        return match ($this) {
+            self::ViewChannel,
+            self::PostMessages,
+            self::AddReactions,
+            self::AttachFiles,
+            self::MentionRoles,
+            self::DeleteOthersMessages => true,
+            default => false,
+        };
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function channelScoped(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $permission): bool => $permission->isChannelScoped()));
+    }
+
     public function label(): string
     {
         return __('access.permissions.'.$this->value);

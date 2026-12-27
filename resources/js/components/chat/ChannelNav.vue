@@ -4,10 +4,10 @@ import { Hash, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import CreateCategoryDialog from '@/components/chat/CreateCategoryDialog.vue';
-import CreateChannelDialog from '@/components/chat/CreateChannelDialog.vue';
+import CategoryMenu from '@/components/chat/CategoryMenu.vue';
+import ChannelMenu from '@/components/chat/ChannelMenu.vue';
 import {
     SidebarGroup,
-    SidebarGroupAction,
     SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuButton,
@@ -33,12 +33,7 @@ const canManageChannels = computed(
         class="py-0"
     >
         <SidebarGroupLabel>{{ category.name }}</SidebarGroupLabel>
-        <CreateChannelDialog v-if="canManageChannels" :category="category">
-            <SidebarGroupAction :title="t('chat.create_channel')">
-                <Plus />
-                <span class="sr-only">{{ t('chat.create_channel') }}</span>
-            </SidebarGroupAction>
-        </CreateChannelDialog>
+        <CategoryMenu v-if="canManageChannels" :category="category" />
         <SidebarMenu>
             <SidebarMenuItem
                 v-for="channel in category.channels"
@@ -56,6 +51,7 @@ const canManageChannels = computed(
                         <span>{{ channel.name }}</span>
                     </Link>
                 </SidebarMenuButton>
+                <ChannelMenu v-if="canManageChannels" :channel="channel" />
             </SidebarMenuItem>
         </SidebarMenu>
     </SidebarGroup>

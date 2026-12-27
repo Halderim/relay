@@ -9,20 +9,29 @@ use App\Models\Member;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Viewing and posting in Channels, answered by the authorisation interface.
- * Channel management stays Owner-only until ticket 07 puts it behind the manage
- * Channels Permission.
+ * Viewing, posting in and managing Channels, answered by the authorisation interface.
  */
 class ChannelPolicy
 {
     public function __construct(private readonly Authorisation $authorisation) {}
 
     /**
-     * Creating Channels and Categories.
+     * Creating Channels and managing Categories.
      */
     public function manage(Member $member): bool
     {
-        return $member->isOwner();
+        return $this->authorisation->can($member, Permission::ManageChannels);
+    }
+
+    /**
+     * Editing, moving, deleting and setting the Channel Overrides of one Channel,
+     * which also needs to see it.
+     */
+    public function update(Member $member, Channel $channel): Response
+    {
+        $this->view($member, $channel)->authorize();
+
+        return $this->manage($member) ? Response::allow() : Response::deny();
     }
 
     /**

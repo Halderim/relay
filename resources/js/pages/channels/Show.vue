@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, InfiniteScroll } from '@inertiajs/vue3';
-import { Hash } from '@lucide/vue';
+import { Head, InfiniteScroll, Link } from '@inertiajs/vue3';
+import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
+import { Hash, Settings } from '@lucide/vue';
 import { computed, nextTick } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MessageComposer from '@/components/chat/MessageComposer.vue';
@@ -11,6 +12,7 @@ import type { Channel, Message } from '@/types';
 const props = defineProps<{
     channel: Channel;
     canPost: boolean;
+    canManage: boolean;
     messages: { data: Message[] };
 }>();
 
@@ -47,6 +49,15 @@ async function scrollToNewest(): Promise<void> {
             >
                 {{ channel.description }}
             </p>
+            <Link
+                v-if="canManage"
+                :href="ChannelController.settings(channel.id)"
+                class="ml-auto text-muted-foreground hover:text-foreground"
+                :title="t('chat.channel_settings')"
+            >
+                <Settings class="size-4" />
+                <span class="sr-only">{{ t('chat.channel_settings') }}</span>
+            </Link>
         </header>
 
         <InfiniteScroll
