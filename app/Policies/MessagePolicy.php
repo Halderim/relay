@@ -25,7 +25,7 @@ class MessagePolicy
     }
 
     /**
-     * Authors may always erase what they wrote. Deleting others' Messages comes with moderation (ticket 18).
+     * Authors may always erase what they wrote. Deleting others' Messages comes with moderation (ticket 17).
      */
     public function delete(Member $member, Message $message): bool
     {
