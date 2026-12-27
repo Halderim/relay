@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import type { HTMLAttributes } from 'vue';
 
 defineOptions({
@@ -10,10 +11,21 @@ type Props = {
 };
 
 defineProps<Props>();
+
+/** The Instance's logo (a Setting), else the built-in mark. */
+const page = usePage();
 </script>
 
 <template>
+    <img
+        v-if="page.props.branding?.logoUrl"
+        :src="page.props.branding.logoUrl"
+        :alt="page.props.name"
+        :class="[className, 'object-contain']"
+        v-bind="$attrs"
+    />
     <svg
+        v-else
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 40 42"
         :class="className"

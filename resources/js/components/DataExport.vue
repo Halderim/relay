@@ -17,7 +17,7 @@ defineProps<{
     keepDays: number;
 }>();
 
-const { t } = useTranslations();
+const { t, locale } = useTranslations();
 
 function start(): void {
     router.post(store().url, {}, { preserveScroll: true });
@@ -47,7 +47,7 @@ function start(): void {
                 t('members.export.ready', {
                     date: new Date(
                         dataExport.expires_at ?? '',
-                    ).toLocaleDateString(),
+                    ).toLocaleDateString(locale()),
                 })
             }}</span>
             <Button as-child size="sm">

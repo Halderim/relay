@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Access\Authorisation;
 use App\Access\Permission;
 use App\Members\Avatars;
+use App\Settings\Branding;
 use Database\Factories\MemberFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,6 +37,7 @@ use Laravel\Passkeys\Passkeys;
  * @property int $id
  * @property string $username
  * @property string $display_name
+ * @property string|null $locale null follows the Instance's default language
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -54,9 +57,9 @@ use Laravel\Passkeys\Passkeys;
  * @property-read Collection<int, DirectConversation> $directConversations
  * @property-read Collection<int, Member> $blocking
  */
-#[Fillable(['username', 'display_name', 'email', 'password'])]
+#[Fillable(['username', 'display_name', 'locale', 'email', 'password'])]
 #[Hidden(['password', 'is_owner', 'banned_at', 'roles', 'avatar_disk', 'avatar_path', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class Member extends Authenticatable implements FilamentUser, HasName, MustVerifyEmail, PasskeyUser
+class Member extends Authenticatable implements FilamentUser, HasLocalePreference, HasName, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
@@ -136,6 +139,14 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
      * The Admin Panel access check: the Owner, and every Member whose Roles grant
      * the access Admin Panel Permission.
      */
+    /**
+     * Mails and notifications go out in the Member's language.
+     */
+    public function preferredLocale(): string
+    {
+        return app(Branding::class)->localeFor($this);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return ! $this->isBanned() && app(Authorisation::class)->can($this, Permission::AccessAdminPanel);

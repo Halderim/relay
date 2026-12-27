@@ -28,7 +28,7 @@ const props = defineProps<{
     } | null;
 }>();
 
-const { t } = useTranslations();
+const { t, locale } = useTranslations();
 const term = ref(props.query);
 
 function submit(): void {
@@ -90,7 +90,9 @@ function submit(): void {
                                 :datetime="result.created_at"
                             >
                                 {{
-                                    new Date(result.created_at).toLocaleString()
+                                    new Date(result.created_at).toLocaleString(
+                                        locale(),
+                                    )
                                 }}
                             </time>
                         </p>

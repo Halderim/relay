@@ -2,6 +2,8 @@ export type Member = {
     id: number;
     username: string;
     display_name: string;
+    /** Null follows the Instance default language. */
+    locale: string | null;
     email: string;
     /** The current avatar's URL; null without one. */
     avatar?: string | null;

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\Chat\AttachmentController;
 use App\Http\Controllers\Chat\BlockController;
 use App\Http\Controllers\Chat\CategoryController;
@@ -24,6 +25,7 @@ Route::middleware(EnsureSetupIsPending::class)->group(function () {
 });
 
 Route::inertia('/', 'Welcome')->name('home');
+Route::get('branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
 
 Route::middleware('guest')->group(function () {
     Route::get('join', [JoinController::class, 'show'])->name('join');

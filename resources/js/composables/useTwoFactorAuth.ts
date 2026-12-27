@@ -7,6 +7,7 @@ export type UseTwoFactorAuthReturn = {
     qrCodeSvg: Ref<string | null>;
     manualSetupKey: Ref<string | null>;
     recoveryCodesList: Ref<string[]>;
+    /** Translation keys; AlertError translates them. */
     errors: Ref<string[]>;
     hasSetupData: ComputedRef<boolean>;
     clearSetupData: () => void;
@@ -39,7 +40,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             qrCodeSvg.value = svg;
         } catch {
-            errors.value.push('Failed to fetch QR code');
+            errors.value.push('account.two_factor.qr_failed');
             qrCodeSvg.value = null;
         }
     };
@@ -52,7 +53,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
 
             manualSetupKey.value = key;
         } catch {
-            errors.value.push('Failed to fetch a setup key');
+            errors.value.push('account.two_factor.key_failed');
             manualSetupKey.value = null;
         }
     };
@@ -80,7 +81,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
                 recoveryCodes(),
             )) as string[];
         } catch {
-            errors.value.push('Failed to fetch recovery codes');
+            errors.value.push('account.two_factor.recovery_failed');
             recoveryCodesList.value = [];
         }
     };

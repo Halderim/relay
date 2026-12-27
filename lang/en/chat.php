@@ -116,4 +116,25 @@ return [
     'remove' => 'Remove',
     'member_actions' => 'Member actions',
     'rate_limited' => 'You are posting too fast. Try again in :seconds seconds.',
+
+    // The app shell: header navigation and the Member menu.
+    'nav' => [
+        'menu' => 'Navigation menu',
+        'dashboard' => 'Dashboard',
+        'repository' => 'Repository',
+        'documentation' => 'Documentation',
+        'settings' => 'Settings',
+        'log_out' => 'Log out',
+    ],
+
+    // Screen-reader labels of the shared UI components.
+    'ui' => [
+        'close' => 'Close',
+        'loading' => 'Loading',
+        'more' => 'More',
+        'breadcrumb' => 'Breadcrumb',
+        'sidebar' => 'Sidebar',
+        'sidebar_description' => 'Displays the mobile sidebar.',
+        'toggle_sidebar' => 'Toggle sidebar',
+    ],
 ];

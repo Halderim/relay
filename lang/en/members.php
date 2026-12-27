@@ -27,6 +27,12 @@ return [
     'deletion' => [
         'owner_first' => 'As the Owner, hand over ownership to another Member in the Admin Panel before deleting your account.',
         'deleted' => 'Your account has been deleted.',
+        'confirm_title' => 'Are you sure you want to delete your account?',
+        'confirm_description' => 'Your profile, email address, avatar and attachments are erased for good. Enter your password to confirm.',
+        'messages' => 'Your messages',
+        'keep_messages' => 'Keep them, shown as written by :member, so conversations stay readable.',
+        'deleted_member' => 'Deleted Member',
+        'delete_messages' => 'Delete all of them as well.',
     ],
 
     'export' => [
