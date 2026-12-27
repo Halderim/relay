@@ -76,6 +76,8 @@ class Settings extends Page
             Setting::InstanceName->value => $settings->string(Setting::InstanceName),
             Setting::JoinPolicy->value => $settings->joinPolicy()->value,
             Setting::JoinRequestRetentionDays->value => $settings->int(Setting::JoinRequestRetentionDays),
+            Setting::AvatarMaxSize->value => $settings->int(Setting::AvatarMaxSize),
+            Setting::ReactionMaxEmoji->value => $settings->int(Setting::ReactionMaxEmoji),
             Setting::IdleAfterMinutes->value => $settings->int(Setting::IdleAfterMinutes),
             Setting::RequireAdminTwoFactor->value => $settings->bool(Setting::RequireAdminTwoFactor),
             Setting::SmtpHost->value => $settings->nullableString(Setting::SmtpHost),
@@ -279,6 +281,22 @@ class Settings extends Page
                             // Only needed when none is stored yet.
                             ->required(fn (Get $get, InstanceSettings $settings): bool => $get(Setting::AttachmentStorage->value) === 's3' && $settings->nullableString(Setting::S3Secret) === null)
                             ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                    ]),
+                Section::make(__('admin.settings.avatars_and_reactions'))
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make(Setting::AvatarMaxSize->value)
+                            ->label(__(Setting::AvatarMaxSize->label()))
+                            ->integer()
+                            ->suffix('MB')
+                            ->rules(Setting::AvatarMaxSize->rules())
+                            ->required(),
+                        TextInput::make(Setting::ReactionMaxEmoji->value)
+                            ->label(__(Setting::ReactionMaxEmoji->label()))
+                            ->helperText(__('admin.settings.reaction_max_emoji_help'))
+                            ->integer()
+                            ->rules(Setting::ReactionMaxEmoji->rules())
+                            ->required(),
                     ]),
                 Section::make(__('admin.settings.joining'))->schema([
                     Radio::make(Setting::JoinPolicy->value)

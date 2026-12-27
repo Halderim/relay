@@ -34,6 +34,8 @@ defineProps<{
     isOwner: boolean;
     dataExport: DataExportState;
     exportKeepDays: number;
+    /** Megabytes, from the Admin Panel. */
+    avatarMaxSize: number;
     /** Language codes and each language in its own name. */
     languages: Record<string, string>;
     /** The Instance's default language, used while the Member hasn't chosen one. */
@@ -128,7 +130,7 @@ function removeAvatar(): void {
                 </div>
             </div>
             <p class="text-sm text-muted-foreground">
-                {{ t('members.avatar_hint') }}
+                {{ t('members.avatar_hint', { max: avatarMaxSize }) }}
             </p>
             <InputError :message="avatarError" />
         </div>

@@ -27,6 +27,8 @@ return [
         'test_sent' => 'Test-E-Mail an :email gesendet',
         'attachments' => 'Anhänge',
         'security' => 'Sicherheit',
+        'avatars_and_reactions' => 'Profilbilder und Reaktionen',
+        'reaction_max_emoji_help' => 'Wie viele verschiedene Emoji eine Nachricht sammeln kann. Mit einem Emoji, das schon da ist, kann man immer reagieren.',
         'require_admin_two_factor_help' => 'Mitglieder mit Zugang zum Admin-Bereich müssen eine Authenticator-App einrichten, bevor sie ihn öffnen können.',
         'idle_after_minutes_help' => 'Mitglieder ohne Eingabe für diese Zeit erscheinen für andere als abwesend. Gilt ab ihrem nächsten Seitenaufruf.',
         'minutes' => 'Minuten',

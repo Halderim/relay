@@ -5,6 +5,7 @@ use App\Members\Avatars;
 use App\Models\Channel;
 use App\Models\Member;
 use App\Models\Message;
+use App\Settings\Setting;
 use App\Settings\Settings;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -76,7 +77,7 @@ test('removing the avatar deletes the file', function () {
     Storage::disk(AttachmentStorage::LOCAL)->assertMissing($path);
 });
 
-test('only raster images up to 5 MB are accepted', function (UploadedFile $file) {
+test('only raster images up to the default 5 MB are accepted', function (UploadedFile $file) {
     $this->post(route('avatar.update'), ['avatar' => $file])->assertSessionHasErrors('avatar');
 
     expect($this->member->fresh()->avatar)->toBeNull();
@@ -86,6 +87,23 @@ test('only raster images up to 5 MB are accepted', function (UploadedFile $file)
     'too large' => fn () => UploadedFile::fake()->image('me.png')->size(5 * 1024 + 1),
     'not decodable' => fn () => UploadedFile::fake()->createWithContent('me.png', "\x89PNG\r\n\x1a\nbroken"),
 ]);
+
+test('the maximum upload size follows the Setting', function () {
+    $file = fn () => UploadedFile::fake()->image('me.png', 300, 300)->size(2 * 1024 + 1);
+
+    app(Settings::class)->set(Setting::AvatarMaxSize, 2);
+    $this->post(route('avatar.update'), ['avatar' => $file()])->assertSessionHasErrors('avatar');
+
+    app(Settings::class)->set(Setting::AvatarMaxSize, 3);
+    $this->post(route('avatar.update'), ['avatar' => $file()])->assertSessionHasNoErrors();
+    expect($this->member->fresh()->avatar)->not->toBeNull();
+});
+
+test('the profile page names the maximum upload size', function () {
+    app(Settings::class)->set(Setting::AvatarMaxSize, 8);
+
+    $this->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('avatarMaxSize', 8));
+});
 
 test('the avatar goes to the storage the Setting selects', function () {
     app(Settings::class)->setMany(['attachment_storage' => 's3', 's3_bucket' => 'b', 's3_key' => 'k', 's3_secret' => 's']);
