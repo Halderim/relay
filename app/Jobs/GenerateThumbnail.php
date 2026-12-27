@@ -3,8 +3,8 @@
 namespace App\Jobs;
 
 use App\Attachments\AttachmentStorage;
+use App\Chat\LiveUpdates;
 use App\Events\MessageEdited;
-use App\Http\Controllers\Chat\MessageController;
 use App\Models\Attachment;
 use App\Models\Message;
 use GdImage;
@@ -98,7 +98,7 @@ class GenerateThumbnail implements ShouldQueue
         $message = Message::query()->with(Message::displayRelations())->find($attachment->message_id);
 
         if ($message !== null) {
-            MessageController::broadcast(new MessageEdited($message));
+            LiveUpdates::send(new MessageEdited($message));
         }
     }
 

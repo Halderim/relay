@@ -2,8 +2,8 @@
 
 namespace App\Access;
 
+use App\Chat\LiveUpdates;
 use App\Events\AccessChanged;
-use App\Http\Controllers\Chat\MessageController;
 use App\Models\Channel;
 use App\Models\Member;
 use Closure;
@@ -54,7 +54,7 @@ class AccessChanges
      */
     public function tell(int $memberId, array $lost): void
     {
-        DB::afterCommit(fn () => MessageController::broadcast(new AccessChanged($memberId, $lost)));
+        DB::afterCommit(fn () => LiveUpdates::send(new AccessChanged($memberId, $lost)));
     }
 
     /**

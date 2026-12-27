@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Chat;
 
 use App\Attachments\Attachments;
 use App\Chat\Conversation;
+use App\Chat\LiveUpdates;
 use App\Chat\Mentions;
 use App\Chat\Unread;
 use App\Events\ConversationActivity;
@@ -68,10 +69,10 @@ class MessageController extends Controller
         // Writing in a Channel means having read it.
         $this->unread->markRead($author, $conversation, $message->id);
 
-        self::broadcast(new MessagePosted($message));
+        LiveUpdates::send(new MessagePosted($message));
         $this->tellViewers($message, $author, $mentioned);
 
-        return redirect()->to(self::showUrl($conversation));
+        return redirect()->to($conversation->url());
     }
 
     /**
@@ -97,10 +98,10 @@ class MessageController extends Controller
         $mentioned = $this->mentions->sync($message, $author);
         $message->load(Message::displayRelations());
 
-        self::broadcast(new MessageEdited($message));
+        LiveUpdates::send(new MessageEdited($message));
 
         if ($mentioned->isNotEmpty()) {
-            self::broadcast(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
+            LiveUpdates::send(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
         }
 
         return response()->json(['message' => (new MessageResource($message))->resolve()]);
@@ -125,7 +126,7 @@ class MessageController extends Controller
             $moderation->deleteMessage($member, $message, $request->input('reason'));
         }
 
-        self::broadcast(new MessageDeleted($conversation, $message->id));
+        LiveUpdates::send(new MessageDeleted($conversation, $message->id));
 
         return response()->json(['id' => $message->id]);
     }
@@ -141,7 +142,7 @@ class MessageController extends Controller
         $viewers = $this->unread->viewers($conversation, $author)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
         if ($viewers !== []) {
-            self::broadcast(new ConversationActivity($viewers, $message));
+            LiveUpdates::send(new ConversationActivity($viewers, $message));
         }
 
         // Sidebar order of Direct Conversations.
@@ -150,29 +151,7 @@ class MessageController extends Controller
         }
 
         if ($mentioned->isNotEmpty()) {
-            self::broadcast(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
+            LiveUpdates::send(new MemberMentioned($mentioned->pluck('id')->map(fn ($id): int => (int) $id)->all(), $message));
         }
-    }
-
-    /**
-     * The page of a Channel or Direct Conversation.
-     */
-    public static function showUrl(Conversation $conversation): string
-    {
-        return $conversation instanceof Channel
-            ? route('channels.show', $conversation)
-            : route('direct.show', $conversation);
-    }
-
-    /**
-     * The change is stored either way; a Reverb outage only costs live delivery,
-     * and the acting Member's own view is updated from the response. The pending
-     * broadcast is sent when it is destructed, so it must not outlive the closure.
-     */
-    public static function broadcast(object $event): void
-    {
-        rescue(function () use ($event): void {
-            broadcast($event);
-        });
     }
 }

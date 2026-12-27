@@ -4,8 +4,9 @@ namespace App\Moderation;
 
 use App\Access\Authorisation;
 use App\Access\Permission;
+use App\Chat\LiveUpdates;
 use App\Events\MemberModerated;
-use App\Http\Controllers\Chat\MessageController;
+use App\Members\Sessions;
 use App\Models\Invite;
 use App\Models\Member;
 use App\Models\Message;
@@ -22,7 +23,10 @@ use Illuminate\Support\Str;
  */
 class Moderation
 {
-    public function __construct(private readonly Authorisation $authorisation) {}
+    public function __construct(
+        private readonly Authorisation $authorisation,
+        private readonly Sessions $sessions,
+    ) {}
 
     /**
      * Deleting someone else's Message. The Deleted Member's Messages have no rank to beat.
@@ -65,7 +69,7 @@ class Moderation
             $this->log($moderator, $target->id, ModerationAction::Timeout, $reason, $until);
         });
 
-        MessageController::broadcast(new MemberModerated($target->id));
+        LiveUpdates::send(new MemberModerated($target->id));
     }
 
     public function liftTimeout(Member $moderator, Member $target): void
@@ -75,7 +79,7 @@ class Moderation
             $this->log($moderator, $target->id, ModerationAction::LiftTimeout);
         });
 
-        MessageController::broadcast(new MemberModerated($target->id));
+        LiveUpdates::send(new MemberModerated($target->id));
     }
 
     /**
@@ -93,12 +97,12 @@ class Moderation
             ])->save();
 
             Invite::query()->createdBy($target)->whereNull('revoked_at')->get()->each(fn (Invite $invite) => $invite->revoke());
-            $this->endSessions($target);
+            $this->sessions->end($target->id);
             $this->log($moderator, $target->id, ModerationAction::Ban, $reason);
         });
 
         // An open tab reloads, finds itself logged out and leaves.
-        MessageController::broadcast(new MemberModerated($target->id));
+        LiveUpdates::send(new MemberModerated($target->id));
     }
 
     /**
@@ -110,16 +114,6 @@ class Moderation
             $target->forceFill(['banned_at' => null])->save();
             $this->log($moderator, $target->id, ModerationAction::LiftBan);
         });
-    }
-
-    private function endSessions(Member $target): void
-    {
-        if (config('session.driver') === 'database') {
-            DB::connection(config('session.connection'))
-                ->table((string) config('session.table', 'sessions'))
-                ->where('user_id', $target->id)
-                ->delete();
-        }
     }
 
     private function log(Member $actor, ?int $targetId, ModerationAction $action, ?string $reason = null, ?CarbonInterface $until = null): void

@@ -1,6 +1,7 @@
 <?php
 
 use App\Attachments\AttachmentStorage;
+use App\Members\DataExportStatus;
 use App\Models\Attachment;
 use App\Models\Channel;
 use App\Models\DataExport;
@@ -82,7 +83,7 @@ test('the avatar file is erased', function () {
 test('Reactions, exports and sessions go too', function () {
     config(['session.driver' => 'database']);
     Reaction::factory()->for($this->member)->create();
-    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExport::READY, 'path' => 'exports/x.json', 'completed_at' => now()]);
+    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/x.json', 'completed_at' => now()]);
     Storage::disk(DataExport::DISK)->put('exports/x.json', '{}');
     DB::table('sessions')->insert(['id' => 'elsewhere', 'user_id' => $this->member->id, 'payload' => '', 'last_activity' => time()]);
 

@@ -2,10 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Chat\LiveUpdates;
 use App\Events\DataExportReady;
-use App\Http\Controllers\Chat\MessageController;
+use App\Members\DataExportStatus;
 use App\Models\Attachment;
-use App\Models\Channel;
 use App\Models\DataExport;
 use App\Models\Member;
 use App\Models\Message;
@@ -77,18 +77,18 @@ class ExportMemberData implements ShouldQueue
         fclose($temp);
 
         $old = $export->path;
-        $export->forceFill(['status' => DataExport::READY, 'path' => $path, 'completed_at' => now()])->save();
+        $export->forceFill(['status' => DataExportStatus::Ready, 'path' => $path, 'completed_at' => now()])->save();
 
         if ($old !== null && $old !== $path) {
             Storage::disk(DataExport::DISK)->delete($old);
         }
 
-        MessageController::broadcast(new DataExportReady($member->id));
+        LiveUpdates::send(new DataExportReady($member->id));
     }
 
     public function failed(?Throwable $exception): void
     {
-        DataExport::query()->whereKey($this->exportId)->update(['status' => DataExport::FAILED]);
+        DataExport::query()->whereKey($this->exportId)->update(['status' => DataExportStatus::Failed]);
     }
 
     /**
@@ -138,9 +138,10 @@ class ExportMemberData implements ShouldQueue
     {
         return [
             'id' => $message->id,
-            'conversation' => $message->channel instanceof Channel
-                ? ['type' => 'channel', 'id' => $message->channel->id, 'name' => $message->channel->name]
-                : ['type' => 'direct', 'id' => $message->direct_conversation_id],
+            'conversation' => [
+                ...$message->conversation()->reference(),
+                ...($message->channel !== null ? ['name' => $message->channel->name] : []),
+            ],
             'body' => $message->body,
             'reply_to_id' => $message->reply_to_id,
             'created_at' => $message->created_at?->toIso8601String(),

@@ -130,11 +130,11 @@ class Unread
      *
      * @return Collection<int, Member>
      */
-    public function viewers(Conversation $channel, ?Member $except = null): Collection
+    public function viewers(Conversation $conversation, ?Member $except = null): Collection
     {
-        if ($channel instanceof DirectConversation) {
+        if ($conversation instanceof DirectConversation) {
             // A Banned Member reads nothing, so they aren't told about anything either.
-            return $channel->participants()
+            return $conversation->participants()
                 ->whereNull('members.banned_at')
                 ->with('roles')
                 ->when($except !== null, fn ($query) => $query->whereKeyNot($except?->id))
@@ -142,14 +142,14 @@ class Unread
                 ->toBase();
         }
 
-        /** @var Channel $channel */
-        $channel->loadMissing('overrides');
+        /** @var Channel $conversation */
+        $conversation->loadMissing('overrides');
 
         return Member::query()
             ->with('roles')
             ->when($except !== null, fn ($query) => $query->whereKeyNot($except?->id))
             ->get()
-            ->filter(fn (Member $member): bool => $this->authorisation->can($member, Permission::ViewChannel, $channel))
+            ->filter(fn (Member $member): bool => $this->authorisation->can($member, Permission::ViewChannel, $conversation))
             ->values()
             ->toBase();
     }

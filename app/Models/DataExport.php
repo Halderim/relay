@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Members\DataExportStatus;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\URL;
  *
  * @property int $id
  * @property int $member_id
- * @property string $status pending, ready or failed
+ * @property DataExportStatus $status
  * @property string|null $path
  * @property CarbonInterface|null $completed_at
  * @property CarbonInterface $created_at
@@ -24,12 +25,6 @@ use Illuminate\Support\Facades\URL;
  */
 class DataExport extends Model
 {
-    public const PENDING = 'pending';
-
-    public const READY = 'ready';
-
-    public const FAILED = 'failed';
-
     /** The private local disk; exports never go to shared storage such as S3. */
     public const DISK = 'local';
 
@@ -44,7 +39,7 @@ class DataExport extends Model
      */
     protected function casts(): array
     {
-        return ['completed_at' => 'datetime'];
+        return ['status' => DataExportStatus::class, 'completed_at' => 'datetime'];
     }
 
     protected static function booted(): void

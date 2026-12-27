@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Chat;
 
 use App\Chat\Conversation;
+use App\Chat\LiveUpdates;
 use App\Chat\Unread;
 use App\Events\MemberTyping;
 use App\Http\Controllers\Controller;
@@ -27,7 +28,7 @@ class ConversationController extends Controller
 
         /** @var Member $member */
         $member = $request->user();
-        MessageController::broadcast(new MemberTyping($conversation, $member));
+        LiveUpdates::send(new MemberTyping($conversation, $member));
 
         return response()->noContent();
     }

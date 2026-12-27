@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Members\AccountDeletion;
+use App\Members\DataExportStatus;
 use App\Models\DataExport;
 use App\Models\Member;
 use App\Settings\Branding;
@@ -36,7 +37,7 @@ class ProfileController extends Controller
             'isOwner' => $member->isOwner(),
             'dataExport' => $export === null ? null : [
                 'status' => $export->status,
-                'url' => $export->status === DataExport::READY ? $export->downloadUrl() : null,
+                'url' => $export->status === DataExportStatus::Ready ? $export->downloadUrl() : null,
                 'expires_at' => $export->expiresAt()?->toIso8601String(),
             ],
             'exportKeepDays' => DataExport::KEEP_DAYS,

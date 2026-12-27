@@ -122,6 +122,18 @@ class Channel extends Model implements Conversation
         return ['type' => 'channel', 'id' => $this->id];
     }
 
+    public function url(?int $focusMessageId = null): string
+    {
+        return $focusMessageId === null
+            ? route('channels.show', $this)
+            : route('channels.show', [$this, 'message' => $focusMessageId]).'#message-'.$focusMessageId;
+    }
+
+    public function titleFor(Member $viewer): string
+    {
+        return '#'.$this->name;
+    }
+
     protected static function booted(): void
     {
         // The database drops the Messages with the Channel; their Attachments'
