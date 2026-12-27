@@ -44,6 +44,8 @@ const props = defineProps<{
     canPost: boolean;
     canReact: boolean;
     canAttach: boolean;
+    /** Why nobody can post here, shown in place of the composer (an archived Direct Conversation). */
+    readOnlyNotice?: string;
     members: ListedMember[];
     moderation: ModerationRights;
     attachmentRules: AttachmentRules;
@@ -305,11 +307,13 @@ async function scrollToNewest(): Promise<void> {
                     class="border-t px-4 py-4 text-center text-sm text-muted-foreground"
                 >
                     {{
-                        timeoutUntil
-                            ? t('moderation.in_timeout_until', {
-                                  time: timeoutUntil.toLocaleString(locale()),
-                              })
-                            : t('chat.cannot_post')
+                        readOnlyNotice
+                            ? readOnlyNotice
+                            : timeoutUntil
+                              ? t('moderation.in_timeout_until', {
+                                    time: timeoutUntil.toLocaleString(locale()),
+                                })
+                              : t('chat.cannot_post')
                     }}
                 </p>
             </div>

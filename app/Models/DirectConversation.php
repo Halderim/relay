@@ -55,6 +55,19 @@ class DirectConversation extends Model implements Conversation
         return $this->hasMany(Message::class);
     }
 
+    /**
+     * Fewer than two participants left: a read-only archive for the last one,
+     * who can still read and leave (the spec's 2–10 participants).
+     */
+    public function isArchived(): bool
+    {
+        $count = $this->relationLoaded('participants')
+            ? $this->participants->count()
+            : $this->participants()->count();
+
+        return $count < 2;
+    }
+
     public function hasParticipant(Member $member): bool
     {
         return $this->relationLoaded('participants')

@@ -423,3 +423,72 @@ describe('pages', function () {
             ->and($usernames('ada'))->not->toContain('ada');
     });
 });
+
+describe('archive', function () {
+    test('when the second-last participant leaves, the last one can read but not post, edit, react or add', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        $this->actingAs($this->ada)->post(route('direct.messages.store', $conversation), ['body' => 'before']);
+        $message = Message::query()->sole();
+
+        $this->actingAs($this->bob)->delete(route('direct.leave', $conversation));
+
+        $this->actingAs($this->ada)->get(route('direct.show', $conversation))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('archived', true)
+                ->where('canPost', false)
+                ->where('canReact', false)
+                ->where('canAttach', false)
+                ->where('canAddParticipants', false)
+                ->has('messages.data', 1));
+
+        $this->post(route('direct.messages.store', $conversation), ['body' => 'anyone?'])->assertForbidden();
+        $this->patch(route('direct.messages.update', [$conversation, $message]), ['body' => 'changed'])->assertForbidden();
+        $this->post(route('direct.messages.reactions.store', [$conversation, $message]), ['emoji' => '👍'])->assertForbidden();
+        $this->post(route('direct.participants.store', $conversation), ['member_ids' => [$this->eve->id]])->assertForbidden();
+
+        expect($message->fresh()->body)->toBe('before')
+            ->and($conversation->participants()->count())->toBe(1);
+    });
+
+    test('the last participant can still delete their own Messages and leave, which erases it', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        $this->actingAs($this->ada)->post(route('direct.messages.store', $conversation), ['body' => 'mine']);
+        $message = Message::query()->sole();
+        $this->actingAs($this->bob)->delete(route('direct.leave', $conversation));
+
+        $this->actingAs($this->ada)->delete(route('direct.messages.destroy', [$conversation, $message]))->assertSuccessful();
+        $this->delete(route('direct.leave', $conversation))->assertRedirect(route('dashboard'));
+
+        expect(DirectConversation::query()->count())->toBe(0);
+    });
+
+    test('deleting the second-last participant\'s account archives it too', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        $this->bob->forceFill(['password' => 'Correct-Horse-7'])->save();
+
+        $this->actingAs($this->bob)->delete(route('profile.destroy'), ['password' => 'Correct-Horse-7']);
+
+        expect($conversation->fresh()->isArchived())->toBeTrue();
+        $this->actingAs($this->ada)->post(route('direct.messages.store', $conversation), ['body' => 'hello?'])->assertForbidden();
+    });
+
+    test('a group that shrinks to two stays open', function () {
+        $conversation = conversationOf($this->ada, $this->bob, $this->eve);
+
+        $this->actingAs($this->eve)->delete(route('direct.leave', $conversation));
+
+        expect($conversation->fresh()->isArchived())->toBeFalse();
+        $this->actingAs($this->ada)->post(route('direct.messages.store', $conversation), ['body' => 'still here'])->assertRedirect();
+    });
+
+    test('starting a conversation with the Member who left makes a new one instead of reviving the archive', function () {
+        $archive = conversationOf($this->ada, $this->bob);
+        $this->actingAs($this->bob)->delete(route('direct.leave', $archive));
+
+        $this->actingAs($this->ada)->post(route('direct.store'), ['member_ids' => [$this->bob->id]]);
+
+        expect(DirectConversation::query()->count())->toBe(2)
+            ->and($archive->fresh()->isArchived())->toBeTrue();
+    });
+});

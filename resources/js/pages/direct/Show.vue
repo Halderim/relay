@@ -24,6 +24,8 @@ const props = defineProps<{
     canPost: boolean;
     canReact: boolean;
     canAttach: boolean;
+    /** Only one participant left: a read-only archive. */
+    archived: boolean;
     canAddParticipants: boolean;
     maxParticipants: number;
     members: ListedMember[];
@@ -50,7 +52,16 @@ if (page.props.reverb) {
     ensureEcho(page.props.reverb.key);
     useEcho(broadcastName(props.conversation), '.participants.updated', () =>
         router.reload({
-            only: ['direct', 'members', 'canAddParticipants', 'sidebar'],
+            only: [
+                'direct',
+                'members',
+                'archived',
+                'canAddParticipants',
+                'canPost',
+                'canReact',
+                'canAttach',
+                'sidebar',
+            ],
         }),
     );
 }
@@ -69,6 +80,7 @@ if (page.props.reverb) {
         :can-post="canPost"
         :can-react="canReact"
         :can-attach="canAttach"
+        :read-only-notice="archived ? t('chat.direct_archived') : undefined"
         :members="members"
         :moderation="moderation"
         :attachment-rules="attachmentRules"

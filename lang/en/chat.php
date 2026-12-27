@@ -100,6 +100,7 @@ return [
     'status_offline' => 'Offline',
     'direct_messages' => 'Direct Messages',
     'direct_alone' => 'Only you',
+    'direct_archived' => 'Everyone else has left, so this conversation is read-only. You can still read it, and leaving deletes it.',
     'direct_start' => 'New Direct Message',
     'direct_start_description' => 'Pick up to :max Members. With one, you get your conversation with them.',
     'direct_add' => 'Add people',
