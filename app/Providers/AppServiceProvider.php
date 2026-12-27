@@ -7,6 +7,7 @@ use App\Mail\MailSettings;
 use App\Models\Channel;
 use App\Models\DirectConversation;
 use App\Models\Member;
+use App\Search\MessageSearchEngine;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Filesystem\FilesystemManager;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Laravel\Scout\EngineManager;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -42,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimits();
         $this->configureMail();
         $this->configureRouteBindings();
+        // Scout's database driver, tuned for MariaDB FULLTEXT (see MessageSearchEngine).
+        resolve(EngineManager::class)->extend('database', fn (): MessageSearchEngine => new MessageSearchEngine);
         $this->configureAttachmentStorage();
     }
 

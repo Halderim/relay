@@ -335,6 +335,19 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     status, _, _ = request("GET", f"/direct/{direct_id}")
     assert status == 200, f"opening the Direct Conversation returned {status}"
 
+    # Search on MariaDB FULLTEXT: prefixes match, every word must occur (stopwords
+    # such as "with" don't get in the way), and a Direct Conversation's Messages
+    # are found by its participants.
+    def found(query: str, as_=None) -> list[str]:
+        status, _, body = request("GET", "/search?" + urllib.parse.urlencode({"q": query}), as_=as_)
+        assert status == 200, f"search returned {status}"
+        return [item["excerpt"] for item in inertia_page(body)["props"]["results"]["items"]]
+
+    assert found("pictu") == ["a picture"], f"prefix search: {found('pictu')!r}"
+    assert found("with face") == ["with a face"], f"stopword and word: {found('with face')!r}"
+    assert found("face picture") == [], "a missing word finds nothing"
+    assert found("just") == ["just us"], f"direct message search: {found('just')!r}"
+
     # Moderation: the Owner deletes the other's Message (live for everyone), then
     # puts them in Timeout (posting refused) and Bans them (logged out).
     other_id = posted["message"]["author"]["id"]
@@ -354,4 +367,4 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     location = expect_redirect(request("GET", "/dashboard", as_=other))
     assert location.endswith("/login"), f"a Banned Member was sent to {location}"
 
-print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, and moderated a Member.")
+print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, searched, and moderated a Member.")

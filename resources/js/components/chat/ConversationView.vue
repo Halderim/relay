@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { InfiniteScroll, router, usePage } from '@inertiajs/vue3';
 import { Users } from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
 import MessageComposer from '@/components/chat/MessageComposer.vue';
@@ -39,6 +39,8 @@ const props = defineProps<{
     members: ListedMember[];
     moderation: ModerationRights;
     attachmentRules: AttachmentRules;
+    /** A Message to scroll to, when opened from a search result. */
+    focusId?: number | null;
     /** The last Message read before opening it; 0 without a read marker. */
     lastReadId: number;
     messages: { data: Message[] };
@@ -129,6 +131,24 @@ const history = computed(() => {
     return props.messages.data
         .filter((message) => !seen.has(message.id) && seen.add(message.id))
         .reverse();
+});
+
+// Opened from a search result: show that Message once the history has rendered
+// (the reverse InfiniteScroll starts at the newest end).
+onMounted(() => {
+    if (!props.focusId) {
+        return;
+    }
+
+    window.setTimeout(() => {
+        const target = document.getElementById(`message-${props.focusId}`);
+        target?.scrollIntoView({ block: 'center' });
+        target?.classList.add('bg-primary/10');
+        window.setTimeout(
+            () => target?.classList.remove('bg-primary/10'),
+            2500,
+        );
+    }, 100);
 });
 
 async function scrollToNewest(): Promise<void> {

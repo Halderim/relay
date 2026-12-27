@@ -11,6 +11,7 @@ use App\Http\Controllers\Chat\MemberSearchController;
 use App\Http\Controllers\Chat\MessageController;
 use App\Http\Controllers\Chat\ModerationController;
 use App\Http\Controllers\Chat\ReactionController;
+use App\Http\Controllers\Chat\SearchController;
 use App\Http\Controllers\Joining\InviteController;
 use App\Http\Controllers\Joining\JoinController;
 use App\Http\Controllers\SetupController;
@@ -107,6 +108,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('members/{member}/block', [BlockController::class, 'store'])->middleware('throttle:moderation')->name('members.block');
     Route::delete('members/{member}/block', [BlockController::class, 'destroy'])->middleware('throttle:moderation')->name('members.unblock');
     Route::get('settings/blocked', [BlockController::class, 'index'])->name('blocked.index');
+    Route::get('search', SearchController::class)->middleware('throttle:reactions')->name('search');
     Route::get('members/search', MemberSearchController::class)->middleware('throttle:reactions')->name('members.search');
 
     // Signed and short-lived; the controller also checks that the viewer can see the Message.

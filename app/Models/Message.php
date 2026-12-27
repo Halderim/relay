@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Laravel\Scout\Attributes\SearchUsingFullText;
+use Laravel\Scout\Searchable;
 use LogicException;
 
 /**
@@ -38,7 +40,7 @@ use LogicException;
 class Message extends Model
 {
     /** @use HasFactory<MessageFactory> */
-    use HasFactory;
+    use HasFactory, Searchable;
 
     /**
      * @var array<string, mixed>
@@ -152,6 +154,17 @@ class Message extends Model
         }
 
         $this->forceFill(['body' => $body, 'edited_at' => now()])->save();
+    }
+
+    /**
+     * Only the text is searched, on its FULLTEXT index (App\Search\MessageSearchEngine).
+     *
+     * @return array<string, string>
+     */
+    #[SearchUsingFullText(['body'])]
+    public function toSearchableArray(): array
+    {
+        return ['body' => $this->body];
     }
 
     /**
