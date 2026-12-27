@@ -9,6 +9,8 @@ use App\Models\Member;
 use App\Models\Message;
 use App\Models\Reaction;
 use App\Models\Role;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -135,7 +137,7 @@ test('only single Unicode emoji are accepted', function (string $emoji, bool $va
     'empty' => ['', false],
 ]);
 
-test('a Message takes at most 20 different emoji, but more Members on existing ones', function () {
+test('by default a Message takes at most 20 different emoji, but more Members on existing ones', function () {
     $emoji = ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙'];
     foreach ($emoji as $one) {
         Reaction::factory()->for($this->message)->create(['emoji' => $one]);
@@ -144,6 +146,18 @@ test('a Message takes at most 20 different emoji, but more Members on existing o
     $this->actingAs($this->member);
     react($this->message, '👍')->assertJsonValidationErrors('emoji');
     react($this->message, '😀')->assertOk();
+});
+
+test('the number of different emoji follows the Setting', function () {
+    app(Settings::class)->set(Setting::ReactionMaxEmoji, 2);
+    $this->actingAs($this->member);
+
+    react($this->message, '😀')->assertOk();
+    react($this->message, '😃')->assertOk();
+    react($this->message, '😄')->assertJsonValidationErrors(['emoji' => __('chat.too_many_reactions')]);
+
+    app(Settings::class)->set(Setting::ReactionMaxEmoji, 3);
+    react($this->message, '😄')->assertOk();
 });
 
 test('Reactions on a Message of a Channel the Member cannot see are not found', function () {

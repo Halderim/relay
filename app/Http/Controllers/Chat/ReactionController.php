@@ -10,6 +10,8 @@ use App\Http\Resources\MessageResource;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Reaction;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,10 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ReactionController extends Controller
 {
-    /** Different emoji on one Message; keeps a Message from turning into a wall of them. */
-    private const MAX_EMOJI_PER_MESSAGE = 20;
-
-    public function store(Request $request, Conversation $conversation, Message $message): JsonResponse
+    public function store(Request $request, Conversation $conversation, Message $message, Settings $settings): JsonResponse
     {
         Gate::authorize('view', $conversation);
         Gate::authorize('react', $message);
@@ -34,7 +33,7 @@ class ReactionController extends Controller
         $member = $request->user();
 
         $known = $message->reactions()->where('emoji', $emoji)->exists();
-        if (! $known && $message->reactions()->distinct()->count('emoji') >= self::MAX_EMOJI_PER_MESSAGE) {
+        if (! $known && $message->reactions()->distinct()->count('emoji') >= $settings->int(Setting::ReactionMaxEmoji)) {
             throw ValidationException::withMessages(['emoji' => __('chat.too_many_reactions')]);
         }
 

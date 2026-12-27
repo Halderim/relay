@@ -6,6 +6,8 @@ use App\Attachments\AttachmentStorage;
 use App\Http\Controllers\Controller;
 use App\Members\Avatars;
 use App\Models\Member;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,14 +15,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AvatarController extends Controller
 {
-    /** Uploads larger than this are refused before decoding; the stored avatar is far smaller. */
-    private const MAX_UPLOAD_KB = 5 * 1024;
-
-    public function update(Request $request, Avatars $avatars): RedirectResponse
+    public function update(Request $request, Avatars $avatars, Settings $settings): RedirectResponse
     {
         $request->validate([
-            // Raster formats only: an SVG could carry scripts.
-            'avatar' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.self::MAX_UPLOAD_KB],
+            // Raster formats only: an SVG could carry scripts. Larger uploads are refused before decoding.
+            'avatar' => ['required', 'file', 'mimes:jpg,jpeg,png,gif,webp', 'max:'.$settings->int(Setting::AvatarMaxSize) * 1024],
         ], attributes: ['avatar' => __('members.avatar')]);
 
         /** @var Member $member */

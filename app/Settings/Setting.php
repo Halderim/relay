@@ -39,6 +39,8 @@ enum Setting: string
     case AccentColor = 'accent_color';
     case DefaultLanguage = 'default_language';
     case JoinRequestRetentionDays = 'join_request_retention_days';
+    case AvatarMaxSize = 'avatar_max_size';
+    case ReactionMaxEmoji = 'reaction_max_emoji';
 
     /**
      * The value returned while the Setting has never been written.
@@ -71,6 +73,10 @@ enum Setting: string
             self::DefaultLanguage => 'en',
             // Rejected Join Requests stay visible to Administrators this long, then are erased.
             self::JoinRequestRetentionDays => 30,
+            // Megabytes per upload; the stored avatar is far smaller.
+            self::AvatarMaxSize => 5,
+            // Different emoji on one Message, so it doesn't turn into a wall of them.
+            self::ReactionMaxEmoji => 20,
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
@@ -112,6 +118,9 @@ enum Setting: string
             self::AccentColor => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             self::DefaultLanguage => ['required', 'string', Rule::in(Branding::LOCALES)],
             self::JoinRequestRetentionDays => ['required', 'integer', 'between:1,365'],
+            // docker/php.ini allows 100 MB per file; Avatars::MAX_PIXELS bounds the memory for decoding.
+            self::AvatarMaxSize => ['required', 'integer', 'between:1,100'],
+            self::ReactionMaxEmoji => ['required', 'integer', 'between:1,100'],
         };
     }
 

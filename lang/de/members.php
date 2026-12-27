@@ -7,7 +7,7 @@ return [
     'display_name_hint' => 'Wird neben deinen Nachrichten angezeigt. Er muss nicht eindeutig sein.',
     'profile_description' => 'Ändere deinen Benutzernamen, Anzeigenamen und deine E-Mail-Adresse',
     'avatar' => 'Avatar',
-    'avatar_hint' => 'Ein JPG-, PNG-, GIF- oder WebP-Bild bis 5 MB. Es wird quadratisch zugeschnitten.',
+    'avatar_hint' => 'Ein JPG-, PNG-, GIF- oder WebP-Bild bis :max MB. Es wird quadratisch zugeschnitten.',
     'avatar_upload' => 'Avatar hochladen',
     'avatar_replace' => 'Avatar ersetzen',
     'avatar_remove' => 'Avatar entfernen',
