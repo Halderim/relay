@@ -4,6 +4,14 @@ import { Users } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from '@/components/ui/sheet';
 import MessageComposer from '@/components/chat/MessageComposer.vue';
 import TypingIndicator from '@/components/chat/TypingIndicator.vue';
 import MessageItem from '@/components/chat/MessageItem.vue';
@@ -67,6 +75,7 @@ const replyTo = ref<Message | null>(null);
 
 // Remembered across Conversations and visits.
 const showMembers = ref(localStorage.getItem('chat.showMembers') !== '0');
+const membersDrawer = ref(false);
 
 function toggleMembers(): void {
     showMembers.value = !showMembers.value;
@@ -177,6 +186,32 @@ async function scrollToNewest(): Promise<void> {
                     <Users class="size-4" />
                     <span class="sr-only">{{ t('chat.members') }}</span>
                 </button>
+                <!-- Narrow screens have no room beside the Messages: the list opens as a drawer. -->
+                <Sheet v-model:open="membersDrawer">
+                    <SheetTrigger as-child>
+                        <button
+                            type="button"
+                            class="-m-2 ml-auto p-2 text-muted-foreground hover:text-foreground lg:hidden"
+                            :title="t('chat.show_members')"
+                        >
+                            <Users class="size-4" />
+                            <span class="sr-only">{{ t('chat.members') }}</span>
+                        </button>
+                    </SheetTrigger>
+                    <SheetContent side="right" class="w-72 gap-0 p-0">
+                        <SheetHeader class="border-b">
+                            <SheetTitle>{{ t('chat.members') }}</SheetTitle>
+                            <SheetDescription class="sr-only">{{
+                                t('chat.members')
+                            }}</SheetDescription>
+                        </SheetHeader>
+                        <MemberList
+                            variant="drawer"
+                            :members="members"
+                            :moderation="moderation"
+                        />
+                    </SheetContent>
+                </Sheet>
                 <slot name="actions" />
             </header>
 
@@ -249,7 +284,10 @@ async function scrollToNewest(): Promise<void> {
 
             <LiveMessages :key="key" :conversation="conversation" />
 
-            <div class="sticky bottom-0 bg-background">
+            <!-- Clear of the home indicator when installed on a phone. -->
+            <div
+                class="sticky bottom-0 bg-background pb-[env(safe-area-inset-bottom)]"
+            >
                 <TypingIndicator :key="key" :conversation="conversation" />
                 <MessageComposer
                     v-if="canPost"

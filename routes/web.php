@@ -15,6 +15,7 @@ use App\Http\Controllers\Chat\ReactionController;
 use App\Http\Controllers\Chat\SearchController;
 use App\Http\Controllers\Joining\InviteController;
 use App\Http\Controllers\Joining\JoinController;
+use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\SetupController;
 use App\Http\Middleware\EnsureSetupIsPending;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,8 @@ Route::middleware(EnsureSetupIsPending::class)->group(function () {
 
 Route::inertia('/', 'Welcome')->name('home');
 Route::get('branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
+Route::get('branding/icon-{size}.png', [ManifestController::class, 'icon'])->whereNumber('size')->name('branding.icon');
+Route::get('manifest.webmanifest', [ManifestController::class, 'manifest'])->name('manifest');
 
 Route::middleware('guest')->group(function () {
     Route::get('join', [JoinController::class, 'show'])->name('join');

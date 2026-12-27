@@ -9,6 +9,7 @@ use App\Joining\JoinPolicy;
 use App\Mail\MailSettings;
 use App\Mail\SmtpTester;
 use App\Models\Member;
+use App\Settings\AppIcons;
 use App\Settings\Branding;
 use App\Settings\Setting;
 use App\Settings\Settings as InstanceSettings;
@@ -346,6 +347,7 @@ class Settings extends Page
         // A replaced or removed logo's file goes (ADR 0004 keeps nothing unused).
         if ($oldLogo !== null && $oldLogo !== ($state[Setting::Logo->value] ?? null)) {
             app(Branding::class)->deleteLogoFile($oldLogo);
+            app(AppIcons::class)->forget();
         }
 
         $mail->apply(app('mail.manager'));

@@ -54,10 +54,11 @@ const { t } = useTranslations();
                 :title="channel.description ?? undefined"
             >
                 <Hash class="size-4 shrink-0 text-muted-foreground" />
-                <h1 class="font-semibold">{{ channel.name }}</h1>
+                <h1 class="truncate font-semibold">{{ channel.name }}</h1>
+                <!-- On a phone the description is only in the title tooltip. -->
                 <p
                     v-if="channel.description"
-                    class="truncate border-l pl-2 text-muted-foreground"
+                    class="hidden truncate border-l pl-2 text-muted-foreground sm:block"
                 >
                     {{ channel.description }}
                 </p>

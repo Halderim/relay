@@ -19,10 +19,15 @@ import { useTranslations } from '@/composables/useTranslations';
 
 import type { ListedMember, ModerationRights } from '@/types';
 
-const props = defineProps<{
-    members: ListedMember[];
-    moderation: ModerationRights;
-}>();
+const props = withDefaults(
+    defineProps<{
+        members: ListedMember[];
+        moderation: ModerationRights;
+        /** aside: the column beside the Messages on wide screens; drawer: inside a Sheet on narrow ones. */
+        variant?: 'aside' | 'drawer';
+    }>(),
+    { variant: 'aside' },
+);
 
 const page = usePage();
 
@@ -77,7 +82,11 @@ const dot: Record<PresenceStatus, string> = {
 
 <template>
     <aside
-        class="sticky top-0 hidden max-h-svh w-60 shrink-0 self-start overflow-y-auto border-l px-3 py-4 lg:block"
+        :class="
+            variant === 'aside'
+                ? 'sticky top-0 hidden max-h-svh w-60 shrink-0 self-start overflow-y-auto border-l px-3 py-4 lg:block'
+                : 'overflow-y-auto px-3 py-4'
+        "
         :aria-label="t('chat.members')"
     >
         <section v-for="group in groups" :key="group.key" class="mb-4">
