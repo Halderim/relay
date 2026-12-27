@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Middleware\LogOutBannedMembers;
 use App\Http\Middleware\RedirectToSetup;
 use App\Settings\Setting;
 use App\Settings\Settings;
@@ -47,6 +48,7 @@ class AdminPanelProvider extends PanelProvider
                 AddQueuedCookiesToResponse::class,
                 StartSession::class,
                 AuthenticateSession::class,
+                LogOutBannedMembers::class,
                 ShareErrorsFromSession::class,
                 PreventRequestForgery::class,
                 SubstituteBindings::class,

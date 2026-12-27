@@ -5,17 +5,46 @@ namespace App\Policies;
 use App\Access\Authorisation;
 use App\Access\Permission;
 use App\Models\Member;
+use App\Moderation\Moderation;
 
 /**
- * Member management in the Admin Panel.
+ * Member management in the Admin Panel, and moderating Members.
  */
 class MemberPolicy
 {
-    public function __construct(private readonly Authorisation $authorisation) {}
+    public function __construct(
+        private readonly Authorisation $authorisation,
+        private readonly Moderation $moderation,
+    ) {}
 
+    /**
+     * Role managers, and moderators who lift Bans and Timeouts there.
+     */
     public function viewAny(Member $member): bool
     {
-        return $this->authorisation->can($member, Permission::ManageRoles);
+        return $this->authorisation->can($member, Permission::ManageRoles)
+            || $this->authorisation->can($member, Permission::TimeoutMembers)
+            || $this->authorisation->can($member, Permission::BanMembers);
+    }
+
+    public function timeout(Member $member, Member $target): bool
+    {
+        return ! $target->isBanned() && $this->moderation->mayTimeout($member, $target);
+    }
+
+    public function liftTimeout(Member $member, Member $target): bool
+    {
+        return $target->isInTimeout() && $this->moderation->mayTimeout($member, $target);
+    }
+
+    public function ban(Member $member, Member $target): bool
+    {
+        return ! $target->isBanned() && $this->moderation->mayBan($member, $target);
+    }
+
+    public function liftBan(Member $member, Member $target): bool
+    {
+        return $target->isBanned() && $this->moderation->mayBan($member, $target);
     }
 
     /**

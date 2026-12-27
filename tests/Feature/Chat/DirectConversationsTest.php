@@ -372,11 +372,9 @@ describe('pages', function () {
     });
 
     test('Members can be found by name to start a conversation, oneself excluded', function () {
-        $this->actingAs($this->ada)->getJson(route('members.search', ['q' => 'b']))
-            ->assertOk()
-            ->assertJsonPath('members.0.username', 'bob')
-            ->assertJsonCount(1, 'members');
+        $usernames = fn (string $q): array => array_column($this->actingAs($this->ada)->getJson(route('members.search', ['q' => $q]))->assertOk()->json('members'), 'username');
 
-        $this->getJson(route('members.search', ['q' => 'ad']))->assertJsonCount(0, 'members');
+        expect($usernames('bo'))->toContain('bob')->not->toContain('eve')
+            ->and($usernames('ada'))->not->toContain('ada');
     });
 });

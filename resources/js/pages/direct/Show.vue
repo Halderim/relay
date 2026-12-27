@@ -11,14 +11,12 @@ import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import { leave } from '@/routes/direct';
 import { store as addParticipants } from '@/routes/direct/participants';
-import type { AttachmentRules, Message } from '@/types';
-
-type Participant = {
-    id: number;
-    username: string;
-    display_name: string;
-    avatar?: string | null;
-};
+import type {
+    AttachmentRules,
+    ListedMember,
+    Message,
+    ModerationRights,
+} from '@/types';
 
 const props = defineProps<{
     conversation: ConversationRef;
@@ -28,7 +26,8 @@ const props = defineProps<{
     canAttach: boolean;
     canAddParticipants: boolean;
     maxParticipants: number;
-    members: Participant[];
+    members: ListedMember[];
+    moderation: ModerationRights;
     attachmentRules: AttachmentRules;
     lastReadId: number;
     messages: { data: Message[] };
@@ -70,6 +69,7 @@ if (page.props.reverb) {
         :can-react="canReact"
         :can-attach="canAttach"
         :members="members"
+        :moderation="moderation"
         :attachment-rules="attachmentRules"
         :last-read-id="lastReadId"
         :messages="messages"

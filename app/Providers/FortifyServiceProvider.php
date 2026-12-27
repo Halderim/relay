@@ -63,7 +63,16 @@ class FortifyServiceProvider extends ServiceProvider
         $member = Member::query()->where('email', $email)->first();
 
         if ($member !== null) {
-            return Hash::check($password, $member->password) ? $member : null;
+            if (! Hash::check($password, $member->password)) {
+                return null;
+            }
+
+            // Like a pending Join Request: told only with the right password.
+            if ($member->isBanned()) {
+                throw ValidationException::withMessages([Fortify::username() => __('moderation.banned')]);
+            }
+
+            return $member;
         }
 
         $joinRequest = JoinRequest::query()->where('email', $email)->first();

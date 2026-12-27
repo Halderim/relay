@@ -1,18 +1,27 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { usePage } from '@inertiajs/vue3';
+import { Ban, Clock, MoreHorizontal } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
+import ModerateMemberDialog from '@/components/chat/ModerateMemberDialog.vue';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { PresenceStatus } from '@/composables/usePresence';
 import { usePresence } from '@/composables/usePresence';
 import { useTranslations } from '@/composables/useTranslations';
 
-type ListedMember = {
-    id: number;
-    username: string;
-    display_name: string;
-    avatar?: string | null;
-};
+import type { ListedMember, ModerationRights } from '@/types';
 
-const props = defineProps<{ members: ListedMember[] }>();
+const props = defineProps<{
+    members: ListedMember[];
+    moderation: ModerationRights;
+}>();
+
+const page = usePage();
 
 const { t } = useTranslations();
 const { status } = usePresence();
@@ -29,6 +38,25 @@ const groups = computed(() =>
         }))
         .filter((group) => group.members.length > 0),
 );
+
+/** Members ranked below the reader, other than themselves, can be moderated. */
+function moderatable(member: ListedMember): boolean {
+    return (
+        (props.moderation.canTimeout || props.moderation.canBan) &&
+        member.id !== page.props.auth.member.id &&
+        member.rank < props.moderation.rank
+    );
+}
+
+const target = ref<ListedMember | null>(null);
+const action = ref<'timeout' | 'ban'>('timeout');
+const dialogOpen = ref(false);
+
+function moderate(member: ListedMember, chosen: 'timeout' | 'ban'): void {
+    target.value = member;
+    action.value = chosen;
+    dialogOpen.value = true;
+}
 
 const dot: Record<PresenceStatus, string> = {
     online: 'bg-emerald-500',
@@ -52,7 +80,7 @@ const dot: Record<PresenceStatus, string> = {
                 <li
                     v-for="member in group.members"
                     :key="member.id"
-                    class="flex items-center gap-2 rounded px-1 py-1 text-sm"
+                    class="group flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted/60"
                     :class="{ 'opacity-60': group.key === 'offline' }"
                     :title="`@${member.username}`"
                 >
@@ -65,9 +93,42 @@ const dot: Record<PresenceStatus, string> = {
                             :aria-label="t(`chat.status_${group.key}`)"
                         />
                     </span>
-                    <span class="truncate">{{ member.display_name }}</span>
+                    <span class="flex-1 truncate">{{
+                        member.display_name
+                    }}</span>
+                    <DropdownMenu v-if="moderatable(member)">
+                        <DropdownMenuTrigger
+                            class="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
+                            :title="t('moderation.moderate')"
+                        >
+                            <MoreHorizontal class="size-4" />
+                            <span class="sr-only">{{
+                                t('moderation.moderate')
+                            }}</span>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                                v-if="moderation.canTimeout"
+                                @select="moderate(member, 'timeout')"
+                            >
+                                <Clock /> {{ t('moderation.timeout_member') }}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                v-if="moderation.canBan"
+                                variant="destructive"
+                                @select="moderate(member, 'ban')"
+                            >
+                                <Ban /> {{ t('moderation.ban_member') }}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </li>
             </ul>
         </section>
+        <ModerateMemberDialog
+            v-model:open="dialogOpen"
+            :member="target"
+            :action="action"
+        />
     </aside>
 </template>

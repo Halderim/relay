@@ -23,6 +23,7 @@ class MemberSearchController extends Controller
         $members = Member::query()
             ->whereKeyNot($request->user()?->getAuthIdentifier())
             ->whereNotNull('email_verified_at')
+            ->notBanned()
             ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('username', 'like', $term.'%')
                 ->orWhereRaw('lower(display_name) like ?', ['%'.$term.'%'])))

@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsurePasswordResetIsAvailable;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LeaveInertiaForAdminPanel;
+use App\Http\Middleware\LogOutBannedMembers;
 use App\Http\Middleware\RedirectToSetup;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             RedirectToSetup::class,
+            LogOutBannedMembers::class,
             EnsurePasswordResetIsAvailable::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,

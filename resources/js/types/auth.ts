@@ -7,6 +7,8 @@ export type Member = {
     avatar?: string | null;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
+    /** Set while in Timeout, and after it ended until lifted. */
+    timeout_until?: string | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

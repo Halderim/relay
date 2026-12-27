@@ -40,6 +40,24 @@ export type Sidebar = {
     canCreateInvites: boolean;
 };
 
+/** What the reader may moderate on a Conversation page. */
+export type ModerationRights = {
+    /** The reader's rank; only Members ranked below can be moderated. */
+    rank: number;
+    canDeleteOthers: boolean;
+    canTimeout: boolean;
+    canBan: boolean;
+};
+
+/** A Member in a Conversation's member list. */
+export type ListedMember = {
+    id: number;
+    username: string;
+    display_name: string;
+    avatar?: string | null;
+    rank: number;
+};
+
 export type Channel = {
     id: number;
     name: string;

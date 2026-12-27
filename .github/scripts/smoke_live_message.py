@@ -335,4 +335,23 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     status, _, _ = request("GET", f"/direct/{direct_id}")
     assert status == 200, f"opening the Direct Conversation returned {status}"
 
-print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket.")
+    # Moderation: the Owner deletes the other's Message (live for everyone), then
+    # puts them in Timeout (posting refused) and Bans them (logged out).
+    other_id = posted["message"]["author"]["id"]
+    status, _, body = request(
+        "DELETE", f"/channels/{channel_id}/messages/{mention['message_id']}", payload={"reason": "smoke"}
+    )
+    assert status == 200, f"moderator delete returned {status}: {body}"
+    deleted = receive(socket, "message.deleted")
+    assert deleted["id"] == mention["message_id"], f"deleted {deleted!r}"
+
+    until = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
+    expect_redirect(request("POST", f"/members/{other_id}/timeout", form={"until": until, "reason": "smoke"}))
+    status, _, _ = request("POST", f"/channels/{channel_id}/messages", form={"body": "muted?"}, as_=other)
+    assert status == 403, f"posting in Timeout returned {status}"
+
+    expect_redirect(request("POST", f"/members/{other_id}/ban"))
+    location = expect_redirect(request("GET", "/dashboard", as_=other))
+    assert location.endswith("/login"), f"a Banned Member was sent to {location}"
+
+print("Received posting, editing, Reactions, deleting, Attachments, an avatar, unread updates, a Mention, presence, typing and a Direct Message over the WebSocket, and moderated a Member.")
