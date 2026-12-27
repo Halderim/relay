@@ -10,6 +10,7 @@ import type { Channel, Message } from '@/types';
 
 const props = defineProps<{
     channel: Channel;
+    canPost: boolean;
     messages: { data: Message[] };
 }>();
 
@@ -96,10 +97,17 @@ async function scrollToNewest(): Promise<void> {
         <LiveMessages :key="channel.id" :channel-id="channel.id" />
 
         <MessageComposer
+            v-if="canPost"
             :key="channel.id"
             class="sticky bottom-0 bg-background"
             :channel="channel"
             @posted="scrollToNewest"
         />
+        <p
+            v-else
+            class="sticky bottom-0 border-t bg-background px-4 py-4 text-center text-sm text-muted-foreground"
+        >
+            {{ t('chat.cannot_post') }}
+        </p>
     </div>
 </template>

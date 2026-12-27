@@ -29,9 +29,11 @@ class Channel extends Model
     use HasFactory;
 
     /**
-     * The Channel the sidebar lists first, if there is any.
+     * The first Channel in sidebar order that passes the check, if any.
+     *
+     * @param  callable(self): bool  $visible
      */
-    public static function firstInSidebar(): ?self
+    public static function firstInSidebar(callable $visible): ?self
     {
         return static::query()
             ->select('channels.*')
@@ -40,7 +42,8 @@ class Channel extends Model
             ->orderBy('categories.id')
             ->orderBy('channels.position')
             ->orderBy('channels.id')
-            ->first();
+            ->lazy()
+            ->first($visible);
     }
 
     /**

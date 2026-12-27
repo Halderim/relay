@@ -2,21 +2,34 @@
 
 namespace App\Access;
 
+use App\Models\Channel;
 use App\Models\Member;
 use App\Models\Role;
 use Illuminate\Support\Collection;
+use WeakMap;
 
 /**
- * The single place that answers "may this Member use this Permission?" and "does
- * Member A outrank Member B?". The Owner always may and always outranks everyone.
- * Ticket 06 adds the Channel-level question with Channel Overrides.
+ * The single place that answers "may this Member use this Permission here?", for
+ * the whole Instance or one Channel, and "does Member A outrank Member B?". The
+ * Owner always may and always outranks everyone. The Vue client's controllers
+ * and policies and the Admin Panel all ask through here (ADR 0002).
  */
 class Authorisation
 {
     /**
-     * Instance-wide: the union of the Permissions of the Member's Roles, Everyone included.
+     * Everyone, looked up once per Member object, so a sidebar full of Channels
+     * doesn't query it per Channel. A Member object lives for one request.
+     *
+     * @var WeakMap<Member, Role>|null
      */
-    public function can(Member $member, Permission $permission): bool
+    private static ?WeakMap $everyone = null;
+
+    /**
+     * The union of the Permissions of the Member's Roles, Everyone included. In a
+     * Channel, its Channel Overrides will apply on top of that (ticket 07); until
+     * then a Channel grants exactly what the Instance-wide Roles grant.
+     */
+    public function can(Member $member, Permission $permission, ?Channel $channel = null): bool
     {
         if ($member->isOwner()) {
             return true;
@@ -56,6 +69,9 @@ class Authorisation
      */
     private function roles(Member $member): Collection
     {
-        return $member->roles->toBase()->push(Role::everyone());
+        self::$everyone ??= new WeakMap;
+        self::$everyone[$member] ??= Role::everyone();
+
+        return $member->roles->toBase()->push(self::$everyone[$member]);
     }
 }

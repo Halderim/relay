@@ -62,7 +62,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * The Categories and their Channels for the chat sidebar, in order.
+     * The Categories and the Channels the Member may view, for the chat sidebar, in order.
      *
      * @return array{categories: array<int, array{id: int, name: string, channels: array<int, array{id: int, name: string}>}>, canManageChannels: bool}|null
      */
@@ -72,6 +72,8 @@ class HandleInertiaRequests extends Middleware
             return null;
         }
 
+        $canManageChannels = $member->can('manage', Channel::class);
+
         $categories = Category::query()
             ->ordered()
             ->with(['channels' => fn ($query) => $query->select(['id', 'category_id', 'name'])])
@@ -80,16 +82,20 @@ class HandleInertiaRequests extends Middleware
                 'id' => $category->id,
                 'name' => $category->name,
                 'channels' => $category->channels
+                    ->filter(fn (Channel $channel): bool => $member->can('view', $channel))
                     ->map(fn (Channel $channel): array => ['id' => $channel->id, 'name' => $channel->name])
                     ->values()
                     ->all(),
             ])
+            // A Category with nothing the Member may see is left out, except for those
+            // who manage Channels and need it to add the first Channel.
+            ->filter(fn (array $category): bool => $canManageChannels || $category['channels'] !== [])
             ->values()
             ->all();
 
         return [
             'categories' => $categories,
-            'canManageChannels' => $member->can('manage', Channel::class),
+            'canManageChannels' => $canManageChannels,
         ];
     }
 }

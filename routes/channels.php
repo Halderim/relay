@@ -8,7 +8,7 @@ Broadcast::channel('App.Models.Member.{id}', function (Member $member, $id) {
     return (int) $member->id === (int) $id;
 });
 
-// The live Messages of one Channel, for the Members who may view it.
+// The live Messages of one Channel, for the Members who may view it (ChannelPolicy::view).
 Broadcast::channel('channels.{channel}', function (Member $member, Channel $channel) {
     return $member->can('view', $channel);
 });

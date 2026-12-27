@@ -27,5 +27,6 @@ return [
     'deleted_member' => 'Deleted Member',
     'edited' => '(edited)',
     'spoiler' => 'Spoiler, click to reveal',
+    'cannot_post' => 'You can read this Channel, but you can\'t post in it.',
     'rate_limited' => 'You are posting too fast. Try again in :seconds seconds.',
 ];
