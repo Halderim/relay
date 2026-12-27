@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Hash, Plus } from '@lucide/vue';
+import { Hash, Plus, Search } from '@lucide/vue';
 import { computed } from 'vue';
 import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import CreateCategoryDialog from '@/components/chat/CreateCategoryDialog.vue';
@@ -19,6 +19,7 @@ import { useUnread } from '@/composables/useUnread';
 import DirectNav from '@/components/chat/DirectNav.vue';
 import MemberEvents from '@/components/chat/MemberEvents.vue';
 import PresenceTracker from '@/components/chat/PresenceTracker.vue';
+import { search } from '@/routes';
 import NotificationPrompt from '@/components/chat/NotificationPrompt.vue';
 
 const page = usePage();
@@ -35,6 +36,23 @@ const canManageChannels = computed(
 <template>
     <MemberEvents />
     <PresenceTracker />
+
+    <SidebarGroup class="py-0">
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton
+                    as-child
+                    :is-active="isCurrentUrl(search())"
+                    :tooltip="t('search.title')"
+                >
+                    <Link :href="search()">
+                        <Search />
+                        <span>{{ t('search.title') }}</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </SidebarGroup>
 
     <SidebarGroup
         v-for="category in categories"

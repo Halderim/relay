@@ -29,7 +29,7 @@ class DirectConversationController extends Controller
         $conversation->load('participants');
 
         return Inertia::render('direct/Show', [
-            ...$page->props($conversation, $member),
+            ...$page->props($conversation, $member, $request->integer('message') ?: null),
             'direct' => [
                 'id' => $conversation->id,
                 'title' => $conversation->titleFor($member),

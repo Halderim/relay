@@ -30,6 +30,7 @@ const props = defineProps<{
     moderation: ModerationRights;
     attachmentRules: AttachmentRules;
     lastReadId: number;
+    focusId: number | null;
     messages: { data: Message[] };
 }>();
 
@@ -72,6 +73,7 @@ if (page.props.reverb) {
         :moderation="moderation"
         :attachment-rules="attachmentRules"
         :last-read-id="lastReadId"
+        :focus-id="focusId"
         :messages="messages"
     >
         <template #header>

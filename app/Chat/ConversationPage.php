@@ -21,6 +21,9 @@ use Inertia\Inertia;
  */
 class ConversationPage
 {
+    /** The largest first page loaded to reach a Message from search. */
+    public const MAX_FOCUS_PAGE = 500;
+
     public function __construct(
         private readonly Unread $unread,
         private readonly Settings $settings,
@@ -30,8 +33,17 @@ class ConversationPage
     /**
      * @return array<string, mixed>
      */
-    public function props(Conversation $conversation, Member $reader): array
+    public function props(Conversation $conversation, Member $reader, ?int $focusId = null): array
     {
+        // Opened from a search result: the first page reaches back to that Message.
+        $perPage = ChannelController::HISTORY_PAGE_SIZE;
+        $focusId = $focusId !== null && $conversation->messages()->whereKey($focusId)->exists() ? $focusId : null;
+
+        if ($focusId !== null) {
+            $newer = $conversation->messages()->where('id', '>=', $focusId)->count();
+            $perPage = min(max($perPage, $newer + 10), self::MAX_FOCUS_PAGE);
+        }
+
         // Where the Member had read up to, for the "new" divider.
         $lastRead = $this->unread->lastRead($reader, $conversation);
         $newest = (int) $conversation->messages()->max('id');
@@ -42,6 +54,7 @@ class ConversationPage
 
         return [
             'conversation' => $conversation->reference(),
+            'focusId' => $focusId,
             'lastReadId' => $lastRead,
             'canPost' => Gate::allows('post', $conversation),
             'canReact' => Gate::allows('react', $conversation),
@@ -75,7 +88,7 @@ class ConversationPage
                 $conversation->messages()
                     ->with(Message::displayRelations())
                     ->orderByDesc('id')
-                    ->cursorPaginate(ChannelController::HISTORY_PAGE_SIZE)
+                    ->cursorPaginate($perPage)
             )),
         ];
     }

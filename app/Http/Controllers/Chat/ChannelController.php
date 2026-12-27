@@ -51,7 +51,7 @@ class ChannelController extends Controller
         $member = $request->user();
 
         return Inertia::render('channels/Show', [
-            ...$page->props($channel, $member),
+            ...$page->props($channel, $member, $request->integer('message') ?: null),
             'channel' => $channel->only(['id', 'name', 'description']),
             'canManage' => Gate::allows('update', $channel),
         ]);

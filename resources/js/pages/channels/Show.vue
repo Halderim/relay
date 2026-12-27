@@ -24,6 +24,7 @@ defineProps<{
     moderation: ModerationRights;
     attachmentRules: AttachmentRules;
     lastReadId: number;
+    focusId: number | null;
     messages: { data: Message[] };
 }>();
 
@@ -44,6 +45,7 @@ const { t } = useTranslations();
         :moderation="moderation"
         :attachment-rules="attachmentRules"
         :last-read-id="lastReadId"
+        :focus-id="focusId"
         :messages="messages"
     >
         <template #header>
