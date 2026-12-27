@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/login';
+import { join } from '@/routes';
 import { request } from '@/routes/password';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 
@@ -22,6 +23,7 @@ defineOptions({
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    canRequestToJoin: boolean;
 }>();
 </script>
 
@@ -99,6 +101,14 @@ defineProps<{
                 <Spinner v-if="processing" />
                 Log in
             </Button>
+        </div>
+
+        <div
+            v-if="canRequestToJoin"
+            class="text-center text-sm text-muted-foreground"
+        >
+            Don't have an account?
+            <TextLink :href="join()" :tabindex="6">Request to join</TextLink>
         </div>
     </Form>
 </template>

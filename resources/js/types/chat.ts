@@ -12,6 +12,7 @@ export type SidebarCategory = {
 export type Sidebar = {
     categories: SidebarCategory[];
     canManageChannels: boolean;
+    canCreateInvites: boolean;
 };
 
 export type Channel = {

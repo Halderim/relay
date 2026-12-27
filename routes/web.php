@@ -4,6 +4,8 @@ use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Controllers\Chat\ChannelOverrideController;
 use App\Http\Controllers\Chat\MessageController;
+use App\Http\Controllers\Joining\InviteController;
+use App\Http\Controllers\Joining\JoinController;
 use App\Http\Controllers\SetupController;
 use App\Http\Middleware\EnsureSetupIsPending;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +16,13 @@ Route::middleware(EnsureSetupIsPending::class)->group(function () {
 });
 
 Route::inertia('/', 'Welcome')->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('join', [JoinController::class, 'show'])->name('join');
+    Route::post('join', [JoinController::class, 'store'])->middleware('throttle:join')->name('join.store');
+    Route::get('invite/{code}', [JoinController::class, 'invite'])->middleware('throttle:invite-lookup')->name('invites.accept');
+    Route::post('invite/{code}', [JoinController::class, 'acceptInvite'])->middleware('throttle:join')->name('invites.register');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [ChannelController::class, 'home'])->name('dashboard');
@@ -30,6 +39,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('channels/{channel}/move', [ChannelController::class, 'move'])->name('channels.move');
     Route::delete('channels/{channel}', [ChannelController::class, 'destroy'])->name('channels.destroy');
     Route::put('channels/{channel}/overrides/{role}', [ChannelOverrideController::class, 'update'])->name('channels.overrides.update');
+    Route::get('invites', [InviteController::class, 'index'])->name('invites.index');
+    Route::post('invites', [InviteController::class, 'store'])->middleware('throttle:invites')->name('invites.store');
+    Route::delete('invites/{invite}', [InviteController::class, 'destroy'])->name('invites.destroy');
+
     Route::post('channels/{channel}/messages', [MessageController::class, 'store'])
         ->middleware('throttle:messages')
         ->name('channels.messages.store');
