@@ -22,7 +22,12 @@ const props = defineProps<{
     canManage: boolean;
     canReact: boolean;
     canAttach: boolean;
-    members: { id: number; username: string; display_name: string }[];
+    members: {
+        id: number;
+        username: string;
+        display_name: string;
+        avatar?: string | null;
+    }[];
     attachmentRules: AttachmentRules;
     /** The last Message read before opening the Channel; 0 without a read marker. */
     lastReadId: number;

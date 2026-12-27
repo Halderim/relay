@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\JoinRequest;
 use App\Models\Member;
 
 test('profile page is displayed', function () {
@@ -98,4 +99,62 @@ test('usernames must be unique', function () {
             'email' => $member->email,
         ])
         ->assertSessionHasErrors('username');
+});
+
+test('a Username is stored lowercase', function () {
+    $member = Member::factory()->create();
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), ['username' => '  Ada_L ', 'display_name' => 'Ada', 'email' => $member->email])
+        ->assertSessionHasNoErrors();
+
+    expect($member->fresh()->username)->toBe('ada_l');
+});
+
+test('a Username follows the format rules', function (string $username) {
+    $member = Member::factory()->create();
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), ['username' => $username, 'display_name' => 'Ada', 'email' => $member->email])
+        ->assertSessionHasErrors('username');
+})->with([
+    'too short' => 'a',
+    'too long' => str_repeat('a', 33),
+    'hyphen' => 'ada-l',
+    'space' => 'ada l',
+    'accent' => 'adé',
+    'reserved' => 'everyone',
+]);
+
+test('a Username held by a Join Request is taken', function () {
+    JoinRequest::factory()->create(['username' => 'pending']);
+    $member = Member::factory()->create();
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), ['username' => 'pending', 'display_name' => 'Ada', 'email' => $member->email])
+        ->assertSessionHasErrors('username');
+});
+
+test('keeping one\'s own Username is fine', function () {
+    $member = Member::factory()->create(['username' => 'ada']);
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), ['username' => 'ada', 'display_name' => 'New Name', 'email' => $member->email])
+        ->assertSessionHasNoErrors();
+
+    expect($member->fresh()->display_name)->toBe('New Name');
+});
+
+test('a Display Name is required and free text', function () {
+    $member = Member::factory()->create();
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), ['username' => $member->username, 'display_name' => '', 'email' => $member->email])
+        ->assertSessionHasErrors('display_name');
+
+    $this->actingAs($member)
+        ->patch(route('profile.update'), ['username' => $member->username, 'display_name' => 'Ádá 🚀 L.', 'email' => $member->email])
+        ->assertSessionHasNoErrors();
+
+    expect($member->fresh()->display_name)->toBe('Ádá 🚀 L.');
 });

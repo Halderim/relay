@@ -3,7 +3,8 @@ export type Member = {
     username: string;
     display_name: string;
     email: string;
-    avatar?: string;
+    /** The current avatar's URL; null without one. */
+    avatar?: string | null;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     created_at: string;

@@ -72,7 +72,7 @@ class ChannelController extends Controller
             // Everyone who can see the Channel, for the member list; who is online comes live.
             'members' => fn () => $unread->viewers($channel)
                 ->sortBy(fn (Member $viewer): string => mb_strtolower($viewer->display_name))
-                ->map(fn (Member $viewer): array => $viewer->only(['id', 'username', 'display_name']))
+                ->map(fn (Member $viewer): array => $viewer->only(['id', 'username', 'display_name', 'avatar']))
                 ->values()
                 ->all(),
             // The limits uploads are checked against, so the client can tell before sending.

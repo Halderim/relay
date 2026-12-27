@@ -17,7 +17,7 @@ test('a Member can post a Message in a Channel and it appears in its history', f
         ->assertInertia(fn (Assert $page) => $page
             ->has('messages.data', 1)
             ->where('messages.data.0.body', 'Hello **world**')
-            ->where('messages.data.0.author', ['id' => $member->id, 'username' => 'alice', 'display_name' => 'Alice'])
+            ->where('messages.data.0.author', ['id' => $member->id, 'username' => 'alice', 'display_name' => 'Alice', 'avatar' => null])
             ->where('messages.data.0.edited_at', null)
             ->has('messages.data.0.created_at'));
 });

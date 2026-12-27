@@ -104,8 +104,8 @@ describe('member list', function () {
             ->get(route('channels.show', $channel))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('members', [
-                    ['id' => $ada->id, 'username' => $ada->username, 'display_name' => 'Ada'],
-                    ['id' => $owner->id, 'username' => $owner->username, 'display_name' => $owner->display_name],
+                    ['id' => $ada->id, 'username' => $ada->username, 'display_name' => 'Ada', 'avatar' => null],
+                    ['id' => $owner->id, 'username' => $owner->username, 'display_name' => $owner->display_name, 'avatar' => null],
                 ]));
 
         expect($bob->can('view', $channel))->toBeFalse();

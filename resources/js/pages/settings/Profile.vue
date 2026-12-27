@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { Form, Head, usePage } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import AvatarController from '@/actions/App/Http/Controllers/Settings/AvatarController';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import DeleteAccount from '@/components/DeleteAccount.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -27,6 +30,41 @@ defineOptions({
 const page = usePage();
 const member = computed(() => page.props.auth.member);
 const { t } = useTranslations();
+
+const avatarInput = ref<HTMLInputElement | null>(null);
+const avatarError = ref<string | undefined>();
+const avatarBusy = ref(false);
+
+/** Upload as soon as a file is picked. */
+function uploadAvatar(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+
+    if (!file) {
+        return;
+    }
+
+    router.post(
+        AvatarController.update().url,
+        { avatar: file },
+        {
+            preserveScroll: true,
+            onStart: () => (avatarBusy.value = true),
+            onFinish: () => (avatarBusy.value = false),
+            onSuccess: () => (avatarError.value = undefined),
+            onError: (errors) => (avatarError.value = errors.avatar),
+        },
+    );
+}
+
+function removeAvatar(): void {
+    router.delete(AvatarController.destroy().url, {
+        preserveScroll: true,
+        onStart: () => (avatarBusy.value = true),
+        onFinish: () => (avatarBusy.value = false),
+    });
+}
 </script>
 
 <template>
@@ -40,6 +78,47 @@ const { t } = useTranslations();
             title="Profile"
             :description="t('members.profile_description')"
         />
+
+        <div class="grid gap-2">
+            <Label>{{ t('members.avatar') }}</Label>
+            <div class="flex items-center gap-4">
+                <MemberAvatar :member="member" size="lg" />
+                <div class="flex flex-wrap gap-2">
+                    <input
+                        ref="avatarInput"
+                        type="file"
+                        class="hidden"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
+                        @change="uploadAvatar"
+                    />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="avatarBusy"
+                        @click="avatarInput?.click()"
+                    >
+                        {{
+                            member.avatar
+                                ? t('members.avatar_replace')
+                                : t('members.avatar_upload')
+                        }}
+                    </Button>
+                    <Button
+                        v-if="member.avatar"
+                        type="button"
+                        variant="ghost"
+                        :disabled="avatarBusy"
+                        @click="removeAvatar"
+                    >
+                        {{ t('members.avatar_remove') }}
+                    </Button>
+                </div>
+            </div>
+            <p class="text-sm text-muted-foreground">
+                {{ t('members.avatar_hint') }}
+            </p>
+            <InputError :message="avatarError" />
+        </div>
 
         <Form
             v-bind="ProfileController.update.form()"

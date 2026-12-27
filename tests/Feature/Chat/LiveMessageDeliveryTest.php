@@ -22,7 +22,7 @@ test('posting a Message broadcasts it on that Channel\'s private broadcast chann
             && $event->broadcastAs() === 'message.posted'
             && $payload['message']['id'] === $channel->messages()->sole()->id
             && $payload['message']['body'] === 'Hello _live_'
-            && $payload['message']['author'] === ['id' => $member->id, 'username' => 'alice', 'display_name' => 'Alice']
+            && $payload['message']['author'] === ['id' => $member->id, 'username' => 'alice', 'display_name' => 'Alice', 'avatar' => null]
             && $payload['message']['edited_at'] === null;
     });
 });
