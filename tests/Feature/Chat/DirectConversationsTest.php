@@ -19,6 +19,7 @@ use App\Models\Role;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -490,5 +491,57 @@ describe('archive', function () {
 
         expect(DirectConversation::query()->count())->toBe(2)
             ->and($archive->fresh()->isArchived())->toBeTrue();
+    });
+});
+
+describe('races', function () {
+    test('if everyone else leaves right after the policy check, adding is refused under the lock', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        // The other participant leaves between the policy check and the locked block.
+        Gate::after(function ($user, string $ability) use ($conversation): void {
+            if ($ability === 'addParticipants') {
+                $conversation->participants()->detach($this->bob->id);
+            }
+        });
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$this->eve->id]])
+            ->assertSessionHasErrors(['member_ids' => __('chat.direct_archived_add')]);
+
+        expect($conversation->participants()->pluck('members.id')->all())->toBe([$this->ada->id]);
+    });
+
+    test('if the conversation is erased right after the policy check, adding finds nothing', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        Gate::after(function ($user, string $ability) use ($conversation): void {
+            if ($ability === 'addParticipants') {
+                DirectConversation::query()->whereKey($conversation->id)->delete();
+            }
+        });
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$this->eve->id]])
+            ->assertNotFound();
+
+        expect(DirectConversation::query()->count())->toBe(0);
+    });
+});
+
+describe('account deletion', function () {
+    test('tells the conversations the Member leaves behind, which turn read-only with one left', function () {
+        $pair = conversationOf($this->ada, $this->bob);
+        $group = conversationOf($this->ada, $this->bob, $this->eve);
+        $this->bob->forceFill(['password' => 'Correct-Horse-7'])->save();
+        Event::fake([ParticipantsChanged::class]);
+
+        $this->actingAs($this->bob)->delete(route('profile.destroy'), ['password' => 'Correct-Horse-7']);
+
+        $told = [];
+        Event::assertDispatched(ParticipantsChanged::class, function (ParticipantsChanged $event) use (&$told): bool {
+            $told[] = $event->conversation->id;
+
+            return true;
+        });
+        sort($told);
+        expect($told)->toBe([$pair->id, $group->id])
+            ->and($pair->fresh()->isArchived())->toBeTrue();
     });
 });

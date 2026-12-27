@@ -99,6 +99,7 @@ return [
     'status_idle' => 'Abwesend',
     'status_offline' => 'Offline',
     'direct_messages' => 'Direktnachrichten',
+    'direct_archived_add' => 'Alle anderen haben diese Unterhaltung verlassen, deshalb kann niemand mehr hinzugefügt werden.',
     'direct_archived' => 'Alle anderen sind gegangen, deshalb ist diese Unterhaltung schreibgeschützt. Du kannst sie noch lesen, und wenn du sie verlässt, wird sie gelöscht.',
     'direct_alone' => 'Nur du',
     'direct_start' => 'Neue Direktnachricht',
