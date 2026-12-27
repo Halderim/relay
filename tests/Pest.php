@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Member;
+use App\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\FreshInstance;
 use Tests\TestCase;
@@ -61,4 +62,15 @@ function owner(): Member
     }
 
     return $owner;
+}
+
+/**
+ * A Member holding the given Roles (and, implicitly, Everyone).
+ */
+function memberWith(Role ...$roles): Member
+{
+    $member = Member::factory()->create();
+    $member->roles()->attach(array_map(fn (Role $role) => $role->id, $roles));
+
+    return $member->fresh() ?? $member;
 }
