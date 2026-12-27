@@ -2,11 +2,14 @@
 
 namespace App\Members;
 
+use App\Chat\LiveUpdates;
+use App\Events\ParticipantsChanged;
 use App\Models\Attachment;
 use App\Models\DataExport;
 use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -26,7 +29,7 @@ class AccountDeletion
             throw new LogicException('The Owner hands over ownership before deleting their account.');
         }
 
-        DB::transaction(function () use ($member, $keepMessages): void {
+        $directIds = DB::transaction(function () use ($member, $keepMessages): Collection {
             $directIds = $member->directConversations()->pluck('direct_conversations.id');
             $messages = Message::query()->where('member_id', $member->id);
 
@@ -53,6 +56,13 @@ class AccountDeletion
                 ->whereKey($directIds)
                 ->doesntHave('participants')
                 ->each(fn (DirectConversation $conversation) => $conversation->delete());
+
+            return $directIds;
         });
+
+        // Those left behind see the Member go; with one left, their open page turns read-only.
+        DirectConversation::query()->whereKey($directIds)->each(
+            fn (DirectConversation $conversation) => LiveUpdates::send(new ParticipantsChanged($conversation)),
+        );
     }
 }

@@ -7,6 +7,7 @@ use App\Models\JoinRequest;
 use App\Models\Member;
 use App\Settings\Settings;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -87,6 +88,13 @@ class Joining
             throw ValidationException::withMessages(['email' => __('joining.requests_closed')]);
         }
 
-        return JoinRequest::query()->create($input);
+        try {
+            return JoinRequest::query()->create($input);
+        } catch (UniqueConstraintViolationException) {
+            // Validation passed, but an identical request was sent at the same moment.
+            $attribute = trans()->has('validation.attributes.email') ? __('validation.attributes.email') : 'email';
+
+            throw ValidationException::withMessages(['email' => __('validation.unique', ['attribute' => $attribute])]);
+        }
     }
 }

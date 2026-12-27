@@ -94,9 +94,16 @@ class DirectConversationController extends Controller
         $this->refuseBlocked($member, $newcomers);
 
         DB::transaction(function () use ($conversation, $added): void {
-            // Locked, so two participants adding at once can't pass ten together.
-            DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
+            // Locked, so two participants adding at once can't pass ten together,
+            // and leaving (which takes the same lock) can't slip in between.
+            $locked = DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
+            abort_if($locked === null, 404);
             $current = $conversation->participants()->pluck('members.id');
+
+            // Everyone else left after the policy check: an archive stays one.
+            if ($current->count() < 2) {
+                throw ValidationException::withMessages(['member_ids' => __('chat.direct_archived_add')]);
+            }
             $new = $added->reject(fn (Member $m): bool => $current->contains($m->id));
 
             if ($current->count() + $new->count() > DirectConversation::MAX_PARTICIPANTS) {
@@ -125,15 +132,26 @@ class DirectConversationController extends Controller
 
         /** @var Member $member */
         $member = $request->user();
-        $conversation->participants()->detach($member->id);
-        DB::table('read_markers')->where('member_id', $member->id)->where('direct_conversation_id', $conversation->id)->delete();
+
+        // The same lock as adding, so nobody is added to a conversation that just emptied.
+        $erased = DB::transaction(function () use ($conversation, $member): bool {
+            DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
+            $conversation->participants()->detach($member->id);
+            DB::table('read_markers')->where('member_id', $member->id)->where('direct_conversation_id', $conversation->id)->delete();
+
+            if ($conversation->participants()->exists()) {
+                return false;
+            }
+
+            $conversation->delete();
+
+            return true;
+        });
 
         // The leaver's other tabs stop receiving it at once.
         $access->tell($member->id, [$conversation->reference()]);
 
-        if (! $conversation->participants()->exists()) {
-            $conversation->delete();
-        } else {
+        if (! $erased) {
             LiveUpdates::send(new ParticipantsChanged($conversation));
         }
 
