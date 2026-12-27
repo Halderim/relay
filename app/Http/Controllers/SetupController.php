@@ -25,6 +25,9 @@ class SetupController extends Controller
 
         Auth::login($owner);
         $request->session()->regenerate();
+        // The password was just chosen: setting up two-factor authentication, which the
+        // Admin Panel asks of the Owner by default, needn't ask for it again.
+        $request->session()->passwordConfirmed();
 
         return redirect('/admin');
     }

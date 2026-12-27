@@ -72,6 +72,7 @@ class Settings extends Page
             Setting::InstanceName->value => $settings->string(Setting::InstanceName),
             Setting::JoinPolicy->value => $settings->joinPolicy()->value,
             Setting::IdleAfterMinutes->value => $settings->int(Setting::IdleAfterMinutes),
+            Setting::RequireAdminTwoFactor->value => $settings->bool(Setting::RequireAdminTwoFactor),
             Setting::SmtpHost->value => $settings->nullableString(Setting::SmtpHost),
             Setting::SmtpPort->value => $settings->int(Setting::SmtpPort),
             Setting::SmtpScheme->value => $settings->string(Setting::SmtpScheme),
@@ -111,6 +112,11 @@ class Settings extends Page
                         ->suffix(__('admin.settings.minutes'))
                         ->rules(Setting::IdleAfterMinutes->rules())
                         ->required(),
+                ]),
+                Section::make(__('admin.settings.security'))->schema([
+                    Toggle::make(Setting::RequireAdminTwoFactor->value)
+                        ->label(__(Setting::RequireAdminTwoFactor->label()))
+                        ->helperText(__('admin.settings.require_admin_two_factor_help')),
                 ]),
                 Section::make(__('admin.settings.mail'))
                     ->description(fn (): string => $this->mailStatus())

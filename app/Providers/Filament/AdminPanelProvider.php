@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Http\Middleware\LogOutBannedMembers;
 use App\Http\Middleware\RedirectToSetup;
+use App\Http\Middleware\RequireTwoFactorForAdministrators;
 use App\Settings\Setting;
 use App\Settings\Settings;
 use Filament\Http\Middleware\Authenticate;
@@ -58,6 +59,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                RequireTwoFactorForAdministrators::class,
             ]);
     }
 }

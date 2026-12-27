@@ -4,6 +4,7 @@ import SecurityController from '@/actions/App/Http/Controllers/Settings/Security
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
@@ -15,6 +16,8 @@ import ManageTwoFactor from '@/components/ManageTwoFactor.vue';
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    /** The Admin Panel needs two-factor authentication set up first. */
+    twoFactorRequired: boolean;
 } & ManagePasskeysProps &
     ManageTwoFactorProps;
 
@@ -36,6 +39,14 @@ defineOptions({
     <Head title="Security settings" />
 
     <h1 class="sr-only">Security settings</h1>
+
+    <Alert v-if="twoFactorRequired" class="mb-6 border-amber-500/50">
+        <AlertTitle>Two-factor authentication required</AlertTitle>
+        <AlertDescription>
+            Your account can open the Admin Panel. Set up two-factor
+            authentication below before you continue there.
+        </AlertDescription>
+    </Alert>
 
     <div class="space-y-6">
         <Heading
