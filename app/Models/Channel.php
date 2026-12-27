@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ChannelFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Category $category
+ * @property-read Collection<int, ChannelOverride> $overrides
  */
 #[Fillable(['name', 'description', 'position'])]
 class Channel extends Model
@@ -59,11 +61,41 @@ class Channel extends Model
     }
 
     /**
+     * Swap places with the neighbouring Channel above or below in its Category.
+     */
+    public function move(string $direction): void
+    {
+        Category::reorder($this->category->channels()->get(), $this, $direction);
+    }
+
+    /**
+     * Move the Channel to the end of another Category.
+     */
+    public function moveTo(Category $category): void
+    {
+        if ($category->id === $this->category_id) {
+            return;
+        }
+
+        $this->category()->associate($category);
+        $this->position = ($category->channels()->max('position') ?? -1) + 1;
+        $this->save();
+    }
+
+    /**
      * @return BelongsTo<Category, $this>
      */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return HasMany<ChannelOverride, $this>
+     */
+    public function overrides(): HasMany
+    {
+        return $this->hasMany(ChannelOverride::class);
     }
 
     /**

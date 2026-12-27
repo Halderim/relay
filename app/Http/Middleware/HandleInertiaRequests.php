@@ -76,7 +76,7 @@ class HandleInertiaRequests extends Middleware
 
         $categories = Category::query()
             ->ordered()
-            ->with(['channels' => fn ($query) => $query->select(['id', 'category_id', 'name'])])
+            ->with(['channels' => fn ($query) => $query->select(['id', 'category_id', 'name']), 'channels.overrides'])
             ->get(['id', 'name'])
             ->map(fn (Category $category): array => [
                 'id' => $category->id,

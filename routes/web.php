@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
+use App\Http\Controllers\Chat\ChannelOverrideController;
 use App\Http\Controllers\Chat\MessageController;
 use App\Http\Controllers\SetupController;
 use App\Http\Middleware\EnsureSetupIsPending;
@@ -18,8 +19,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [ChannelController::class, 'home'])->name('dashboard');
 
     Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::patch('categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::post('categories/{category}/move', [CategoryController::class, 'move'])->name('categories.move');
+    Route::delete('categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+
     Route::post('channels', [ChannelController::class, 'store'])->name('channels.store');
     Route::get('channels/{channel}', [ChannelController::class, 'show'])->name('channels.show');
+    Route::get('channels/{channel}/settings', [ChannelController::class, 'settings'])->name('channels.settings');
+    Route::patch('channels/{channel}', [ChannelController::class, 'update'])->name('channels.update');
+    Route::post('channels/{channel}/move', [ChannelController::class, 'move'])->name('channels.move');
+    Route::delete('channels/{channel}', [ChannelController::class, 'destroy'])->name('channels.destroy');
+    Route::put('channels/{channel}/overrides/{role}', [ChannelOverrideController::class, 'update'])->name('channels.overrides.update');
     Route::post('channels/{channel}/messages', [MessageController::class, 'store'])
         ->middleware('throttle:messages')
         ->name('channels.messages.store');

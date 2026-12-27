@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
-import { ref } from 'vue';
 import ChannelController from '@/actions/App/Http/Controllers/Chat/ChannelController';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -24,12 +23,13 @@ defineProps<{
 }>();
 
 const { t } = useTranslations();
-const open = ref(false);
+// Controlled from outside (the Category menu) or through the default slot as trigger.
+const open = defineModel<boolean>('open', { default: false });
 </script>
 
 <template>
     <Dialog v-model:open="open">
-        <DialogTrigger as-child>
+        <DialogTrigger v-if="$slots.default" as-child>
             <slot />
         </DialogTrigger>
         <DialogContent>
