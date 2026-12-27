@@ -2,31 +2,43 @@
 
 namespace App\Policies;
 
+use App\Access\Authorisation;
+use App\Access\Permission;
 use App\Models\Channel;
 use App\Models\Member;
+use Illuminate\Auth\Access\Response;
 
 /**
- * Who may do what with Channels. Owner-only management and open viewing and
- * posting are placeholders until the authorisation interface (tickets 05 and 06)
- * answers these through Roles, Permissions and Channel Overrides.
+ * Viewing and posting in Channels, answered by the authorisation interface.
+ * Channel management stays Owner-only until ticket 07 puts it behind the manage
+ * Channels Permission.
  */
 class ChannelPolicy
 {
+    public function __construct(private readonly Authorisation $authorisation) {}
+
     /**
-     * Creating Channels and Categories (the manage Channels Permission).
+     * Creating Channels and Categories.
      */
     public function manage(Member $member): bool
     {
         return $member->isOwner();
     }
 
-    public function view(Member $member, Channel $channel): bool
+    /**
+     * A Channel the Member may not view answers as if it didn't exist, so its
+     * name and existence don't leak.
+     */
+    public function view(Member $member, Channel $channel): Response
     {
-        return true;
+        return $this->authorisation->can($member, Permission::ViewChannel, $channel)
+            ? Response::allow()
+            : Response::denyAsNotFound();
     }
 
     public function post(Member $member, Channel $channel): bool
     {
-        return true;
+        return $this->authorisation->can($member, Permission::ViewChannel, $channel)
+            && $this->authorisation->can($member, Permission::PostMessages, $channel);
     }
 }

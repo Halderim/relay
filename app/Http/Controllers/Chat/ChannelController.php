@@ -20,11 +20,12 @@ class ChannelController extends Controller
     public const int HISTORY_PAGE_SIZE = 50;
 
     /**
-     * The chat home: the first Channel in the sidebar, or an empty state while there is none.
+     * The chat home: the first Channel in the sidebar the Member may view, or an
+     * empty state while there is none.
      */
     public function home(): Response|RedirectResponse
     {
-        $channel = Channel::firstInSidebar();
+        $channel = Channel::firstInSidebar(fn (Channel $channel): bool => Gate::allows('view', $channel));
 
         if ($channel !== null) {
             return to_route('channels.show', $channel);
@@ -39,6 +40,7 @@ class ChannelController extends Controller
 
         return Inertia::render('channels/Show', [
             'channel' => $channel->only(['id', 'name', 'description']),
+            'canPost' => Gate::allows('post', $channel),
             // Newest first. The client shows each page reversed, and older pages
             // are appended as the Member scrolls up (InfiniteScroll in reverse mode).
             'messages' => Inertia::scroll(fn () => MessageResource::collection(
