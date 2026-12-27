@@ -2,6 +2,7 @@
 
 namespace App\Members;
 
+use App\Access\AccessChanges;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -35,10 +36,11 @@ class Ownership
             throw ValidationException::withMessages(['successor' => __('members.ownership.cannot_receive')]);
         }
 
-        DB::transaction(function () use ($owner, $successor): void {
+        // The old Owner keeps only what their Roles give, so they may lose view of Channels.
+        app(AccessChanges::class)->around(fn () => DB::transaction(function () use ($owner, $successor): void {
             // is_owner is unique: the old Owner gives it up before the new one takes it.
             $owner->forceFill(['is_owner' => null])->save();
             $successor->forceFill(['is_owner' => true, 'timeout_until' => null])->save();
-        });
+        }), memberIds: [$owner->id, $successor->id]);
     }
 }

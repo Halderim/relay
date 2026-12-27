@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Pages;
 
+use App\Access\AccessChanges;
 use App\Filament\Resources\Members\MemberResource;
 use App\Models\Member;
 use Filament\Resources\Pages\EditRecord;
@@ -35,7 +36,11 @@ class EditMember extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Member $record */
-        $record->roles()->sync(array_map('intval', (array) ($data['roles'] ?? [])));
+        // If the Member loses view of a Channel, their tabs leave it at once.
+        app(AccessChanges::class)->around(
+            fn () => $record->roles()->sync(array_map('intval', (array) ($data['roles'] ?? []))),
+            memberIds: [$record->id],
+        );
 
         return $record;
     }
