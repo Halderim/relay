@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Chat\Conversation;
+use App\Chat\ConversationUrl;
 use Database\Factories\DirectConversationFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -97,6 +98,9 @@ class DirectConversation extends Model implements Conversation
         return 'direct_conversation_id';
     }
 
+    /**
+     * @return array{type: 'direct', id: int}
+     */
     public function reference(): array
     {
         return ['type' => 'direct', 'id' => $this->id];
@@ -104,9 +108,7 @@ class DirectConversation extends Model implements Conversation
 
     public function url(?int $focusMessageId = null): string
     {
-        return $focusMessageId === null
-            ? route('direct.show', $this)
-            : route('direct.show', [$this, 'message' => $focusMessageId]).'#message-'.$focusMessageId;
+        return ConversationUrl::to('direct.show', $this, $focusMessageId);
     }
 
     /**

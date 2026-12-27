@@ -24,7 +24,7 @@ class ProfileController extends Controller
     /**
      * Show the user's profile settings page.
      */
-    public function edit(Request $request): Response
+    public function edit(Request $request, Settings $settings): Response
     {
         /** @var Member $member */
         $member = $request->user();
@@ -41,7 +41,7 @@ class ProfileController extends Controller
                 'expires_at' => $export->expiresAt()?->toIso8601String(),
             ],
             'exportKeepDays' => DataExport::keepDays(),
-            'avatarMaxSize' => app(Settings::class)->int(Setting::AvatarMaxSize),
+            'avatarMaxSize' => $settings->int(Setting::AvatarMaxSize),
             'languages' => Branding::languageNames(),
             'defaultLanguage' => app(Branding::class)->defaultLocale(),
         ]);

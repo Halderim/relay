@@ -2,7 +2,6 @@
 
 namespace App\Concerns;
 
-use App\Joining\JoinRequestStatus;
 use App\Models\JoinRequest;
 use App\Models\Member;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -57,8 +56,7 @@ trait MemberValidationRules
             $memberId === null
                 ? Rule::unique(Member::class)
                 : Rule::unique(Member::class)->ignore($memberId),
-            // A rejected request doesn't hold the name or address back.
-            Rule::unique(JoinRequest::class)->where('status', JoinRequestStatus::Pending->value),
+            JoinRequest::uniquePendingRule(),
         ];
     }
 
@@ -83,8 +81,7 @@ trait MemberValidationRules
             $memberId === null
                 ? Rule::unique(Member::class)
                 : Rule::unique(Member::class)->ignore($memberId),
-            // A rejected request doesn't hold the name or address back.
-            Rule::unique(JoinRequest::class)->where('status', JoinRequestStatus::Pending->value),
+            JoinRequest::uniquePendingRule(),
         ];
     }
 }

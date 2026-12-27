@@ -34,7 +34,7 @@ interface Conversation
     /**
      * How clients tell Conversations apart: "channel" or "direct", and the id.
      *
-     * @return array{type: string, id: int}
+     * @return array{type: 'channel'|'direct', id: int}
      */
     public function reference(): array;
 

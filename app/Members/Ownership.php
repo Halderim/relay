@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
  */
 class Ownership
 {
+    public function __construct(private readonly AccessChanges $access) {}
+
     /**
      * Who can become Owner: a verified Member who isn't Banned and isn't the Owner already.
      */
@@ -37,7 +39,7 @@ class Ownership
         }
 
         // The old Owner keeps only what their Roles give, so they may lose view of Channels.
-        app(AccessChanges::class)->around(fn () => DB::transaction(function () use ($owner, $successor): void {
+        $this->access->runAndNotify(fn () => DB::transaction(function () use ($owner, $successor): void {
             // is_owner is unique: the old Owner gives it up before the new one takes it.
             $owner->forceFill(['is_owner' => null])->save();
             $successor->forceFill(['is_owner' => true, 'timeout_until' => null])->save();

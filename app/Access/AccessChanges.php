@@ -19,7 +19,8 @@ class AccessChanges
     public function __construct(private readonly Authorisation $authorisation) {}
 
     /**
-     * Run a change that may alter who sees which Channels.
+     * Run a change that may alter who sees which Channels, then tell each Member
+     * whose view changed.
      *
      * @template T
      *
@@ -28,7 +29,7 @@ class AccessChanges
      * @param  list<int>|null  $memberIds  only these Members can be affected
      * @return T
      */
-    public function around(Closure $change, ?Channel $channel = null, ?array $memberIds = null): mixed
+    public function runAndNotify(Closure $change, ?Channel $channel = null, ?array $memberIds = null): mixed
     {
         $before = $this->visible($channel, $memberIds);
         $result = $change();
@@ -40,7 +41,7 @@ class AccessChanges
             $lost = array_values(array_diff($had, $has));
 
             if ($lost !== [] || array_diff($has, $had) !== []) {
-                $this->tell($memberId, array_map(fn (int $id): array => ['type' => 'channel', 'id' => $id], $lost));
+                $this->notifyLost($memberId, array_map(fn (int $id): array => ['type' => 'channel', 'id' => $id], $lost));
             }
         }
 
@@ -52,7 +53,7 @@ class AccessChanges
      *
      * @param  list<array{type: string, id: int}>  $lost
      */
-    public function tell(int $memberId, array $lost): void
+    public function notifyLost(int $memberId, array $lost): void
     {
         DB::afterCommit(fn () => LiveUpdates::send(new AccessChanged($memberId, $lost)));
     }
