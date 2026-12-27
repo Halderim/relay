@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Members\DataExportStatus;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,15 +30,20 @@ class DataExport extends Model
     /** The private local disk; exports never go to shared storage such as S3. */
     public const DISK = 'local';
 
-    /** How long a finished export is kept and offered. */
-    public const KEEP_DAYS = 7;
-
     /** How long one download link works; the profile page makes a new one on every visit. */
     public const URL_LIFETIME_MINUTES = 60;
 
     /**
      * @return array<string, string>
      */
+    /**
+     * How long a finished export is kept and offered: the retention Setting.
+     */
+    public static function keepDays(): int
+    {
+        return app(Settings::class)->int(Setting::DataExportRetentionDays);
+    }
+
     protected function casts(): array
     {
         return ['status' => DataExportStatus::class, 'completed_at' => 'datetime'];
@@ -70,6 +77,6 @@ class DataExport extends Model
 
     public function expiresAt(): ?CarbonInterface
     {
-        return $this->completed_at?->copy()->addDays(self::KEEP_DAYS);
+        return $this->completed_at?->copy()->addDays(self::keepDays());
     }
 }

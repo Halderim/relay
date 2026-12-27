@@ -15,7 +15,7 @@ class PruneDataExports extends Command
     {
         $expired = DataExport::query()
             ->where(fn ($query) => $query
-                ->where('completed_at', '<', now()->subDays(DataExport::KEEP_DAYS))
+                ->where('completed_at', '<', now()->subDays(DataExport::keepDays()))
                 // A pending or failed export older than a day won't finish any more.
                 ->orWhere(fn ($query) => $query->whereNull('completed_at')->where('created_at', '<', now()->subDay())))
             ->get();

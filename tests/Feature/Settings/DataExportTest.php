@@ -10,6 +10,8 @@ use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Reaction;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -94,12 +96,26 @@ test('a failed export says so', function () {
 
 test('expired exports and their files are erased daily', function () {
     Storage::disk(DataExport::DISK)->put('exports/old.json', '{}');
-    $old = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/old.json', 'completed_at' => now()->subDays(DataExport::KEEP_DAYS + 1)]);
+    $old = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/old.json', 'completed_at' => now()->subDays(8)]);
     $fresh = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/new.json', 'completed_at' => now()]);
 
     $this->artisan('exports:prune')->assertSuccessful();
 
     expect(DataExport::query()->pluck('id')->all())->toBe([$fresh->id]);
     Storage::disk(DataExport::DISK)->assertMissing('exports/old.json');
+    expect($old->exists)->toBeTrue();
+});
+
+test('pruning and the profile page follow the retention Setting', function () {
+    app(Settings::class)->set(Setting::DataExportRetentionDays, 2);
+    $old = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/old.json', 'completed_at' => now()->subDays(3)]);
+    $kept = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/kept.json', 'completed_at' => now()->subDay()]);
+
+    $this->artisan('exports:prune')->assertSuccessful();
+
+    expect(DataExport::query()->pluck('id')->all())->toBe([$kept->id])
+        ->and($kept->expiresAt()?->toDateString())->toBe(now()->addDay()->toDateString());
+    $this->actingAs($this->member)->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page->where('exportKeepDays', 2));
     expect($old->exists)->toBeTrue();
 });

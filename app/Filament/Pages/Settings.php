@@ -76,6 +76,7 @@ class Settings extends Page
             Setting::InstanceName->value => $settings->string(Setting::InstanceName),
             Setting::JoinPolicy->value => $settings->joinPolicy()->value,
             Setting::JoinRequestRetentionDays->value => $settings->int(Setting::JoinRequestRetentionDays),
+            Setting::DataExportRetentionDays->value => $settings->int(Setting::DataExportRetentionDays),
             Setting::AvatarMaxSize->value => $settings->int(Setting::AvatarMaxSize),
             Setting::ReactionMaxEmoji->value => $settings->int(Setting::ReactionMaxEmoji),
             Setting::IdleAfterMinutes->value => $settings->int(Setting::IdleAfterMinutes),
@@ -309,14 +310,26 @@ class Settings extends Page
                             && ! ($this->smtpFromForm($get)['host'] !== null && $mail->isTestedWith($this->smtpFromForm($get))))
                         ->rules(Setting::JoinPolicy->rules())
                         ->required(),
-                    TextInput::make(Setting::JoinRequestRetentionDays->value)
-                        ->label(__(Setting::JoinRequestRetentionDays->label()))
-                        ->helperText(__('admin.settings.join_request_retention_days_help'))
-                        ->integer()
-                        ->suffix(__('admin.settings.days'))
-                        ->rules(Setting::JoinRequestRetentionDays->rules())
-                        ->required(),
                 ]),
+                Section::make(__('admin.settings.retention'))
+                    ->description(__('admin.settings.retention_description'))
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make(Setting::JoinRequestRetentionDays->value)
+                            ->label(__(Setting::JoinRequestRetentionDays->label()))
+                            ->helperText(__('admin.settings.join_request_retention_days_help'))
+                            ->integer()
+                            ->suffix(__('admin.settings.days'))
+                            ->rules(Setting::JoinRequestRetentionDays->rules())
+                            ->required(),
+                        TextInput::make(Setting::DataExportRetentionDays->value)
+                            ->label(__(Setting::DataExportRetentionDays->label()))
+                            ->helperText(__('admin.settings.data_export_retention_days_help'))
+                            ->integer()
+                            ->suffix(__('admin.settings.days'))
+                            ->rules(Setting::DataExportRetentionDays->rules())
+                            ->required(),
+                    ]),
             ]);
     }
 

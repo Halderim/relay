@@ -40,7 +40,7 @@ class ProfileController extends Controller
                 'url' => $export->status === DataExportStatus::Ready ? $export->downloadUrl() : null,
                 'expires_at' => $export->expiresAt()?->toIso8601String(),
             ],
-            'exportKeepDays' => DataExport::KEEP_DAYS,
+            'exportKeepDays' => DataExport::keepDays(),
             'avatarMaxSize' => app(Settings::class)->int(Setting::AvatarMaxSize),
             'languages' => Branding::languageNames(),
             'defaultLanguage' => app(Branding::class)->defaultLocale(),
