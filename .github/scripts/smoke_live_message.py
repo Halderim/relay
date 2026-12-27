@@ -1,10 +1,11 @@
-"""Seam 3: post a Message over HTTP and receive it through a WebSocket via nginx to Reverb.
+"""Seam 3: change Messages over HTTP and receive each change through a WebSocket via nginx to Reverb.
 
 Usage: smoke_live_message.py BASE_URL EMAIL PASSWORD
 
 Needs the `websockets` package. Logs in as the given Member (the Owner, after
 Setup), creates a Category and a Channel, subscribes to the Channel's private
-broadcast channel the way Echo does, posts a Message and waits for it to arrive.
+broadcast channel the way Echo does, then posts a Reply, edits it, reacts to it,
+takes the Reaction back and deletes it, waiting for each broadcast to arrive.
 """
 
 import html
@@ -128,5 +129,32 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
 
     message = receive(socket, "message.posted")["message"]
     assert message["body"] == text, f"received {message['body']!r} instead of {text!r}"
+    original_id = message["id"]
 
-print("Received the posted Message over the WebSocket.")
+    # A Reply to it.
+    expect_redirect(
+        request("POST", f"/channels/{channel_id}/messages", form={"body": "reply", "reply_to_id": original_id}),
+        f"/channels/{channel_id}",
+    )
+    reply = receive(socket, "message.posted")["message"]
+    assert reply["reply_to"]["id"] == original_id, f"the Reply references {reply['reply_to']!r}"
+    path = f"/channels/{channel_id}/messages/{reply['id']}"
+
+    status, _, _ = request("PATCH", path, payload={"body": "reply, edited"})
+    assert status == 200, f"editing returned {status}"
+    edited = receive(socket, "message.edited")["message"]
+    assert edited["body"] == "reply, edited" and edited["edited_at"], f"received {edited!r}"
+
+    status, _, _ = request("POST", f"{path}/reactions", payload={"emoji": "👍"})
+    assert status == 200, f"reacting returned {status}"
+    assert receive(socket, "reaction.added")["emoji"] == "👍"
+
+    status, _, _ = request("DELETE", f"{path}/reactions", payload={"emoji": "👍"})
+    assert status == 200, f"removing the Reaction returned {status}"
+    assert receive(socket, "reaction.removed")["emoji"] == "👍"
+
+    status, _, _ = request("DELETE", path, payload={})
+    assert status == 200, f"deleting returned {status}"
+    assert receive(socket, "message.deleted")["id"] == reply["id"]
+
+print("Received posting, editing, Reactions and deleting over the WebSocket.")

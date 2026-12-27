@@ -1,26 +1,167 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { useHttp, usePage } from '@inertiajs/vue3';
+import { CornerUpLeft, Pencil, Trash2 } from '@lucide/vue';
+import { computed, nextTick, ref } from 'vue';
+import { toast } from 'vue-sonner';
+import MessageController from '@/actions/App/Http/Controllers/Chat/MessageController';
+import ReactionController from '@/actions/App/Http/Controllers/Chat/ReactionController';
 import MessageBody from '@/components/chat/MessageBody.vue';
+import ReactionBar from '@/components/chat/ReactionBar.vue';
 import { useTranslations } from '@/composables/useTranslations';
-import type { Message } from '@/types';
+import type { Message, ReactionGroup } from '@/types';
 
 const props = defineProps<{
     message: Message;
+    channelId: number;
+    canPost: boolean;
+    canReact: boolean;
+}>();
+
+const emit = defineEmits<{
+    reply: [message: Message];
+    edited: [message: Message];
+    deleted: [id: number];
+    reactions: [messageId: number, reactions: ReactionGroup[]];
 }>();
 
 const { t } = useTranslations();
+const page = usePage();
 
-const createdAt = computed(() => new Date(props.message.created_at));
+const memberId = computed(() => page.props.auth.member.id);
+const own = computed(() => props.message.author?.id === memberId.value);
+
 const time = computed(() =>
-    createdAt.value.toLocaleString(undefined, {
+    new Date(props.message.created_at).toLocaleString(undefined, {
         dateStyle: 'medium',
         timeStyle: 'short',
     }),
 );
+
+const editing = ref(false);
+const editor = ref<HTMLTextAreaElement | null>(null);
+const edit = useHttp<{ body: string }, { message: Message }>(
+    'patch',
+    () => MessageController.update([props.channelId, props.message.id]).url,
+    { body: props.message.body },
+);
+
+async function startEditing(): Promise<void> {
+    edit.body = props.message.body;
+    edit.clearErrors();
+    editing.value = true;
+    await nextTick();
+    editor.value?.focus();
+}
+
+async function save(): Promise<void> {
+    if (edit.processing || edit.body.trim() === '') {
+        return;
+    }
+
+    try {
+        const { message } = await edit.patch(
+            MessageController.update([props.channelId, props.message.id]).url,
+        );
+        emit('edited', message);
+        editing.value = false;
+    } catch {
+        // Validation errors show under the editor; anything else is reported.
+        if (!edit.hasErrors) {
+            toast.error(t('chat.action_failed'));
+        }
+    }
+}
+
+function onEditKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+        editing.value = false;
+    } else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        void save();
+    }
+}
+
+const removal = useHttp<object, { id: number }>(
+    'delete',
+    () => MessageController.destroy([props.channelId, props.message.id]).url,
+    {},
+);
+
+async function destroy(): Promise<void> {
+    if (!window.confirm(t('chat.delete_message_confirm'))) {
+        return;
+    }
+
+    try {
+        const { id } = await removal.delete(
+            MessageController.destroy([props.channelId, props.message.id]).url,
+        );
+        emit('deleted', id);
+    } catch {
+        toast.error(t('chat.action_failed'));
+    }
+}
+
+const reaction = useHttp<
+    { emoji: string },
+    { message_id: number; reactions: ReactionGroup[] }
+>('post', '', { emoji: '' });
+
+async function toggleReaction(emoji: string, reacted: boolean): Promise<void> {
+    reaction.emoji = emoji;
+    const args = [props.channelId, props.message.id] as const;
+
+    try {
+        const response = reacted
+            ? await reaction.delete(ReactionController.destroy([...args]).url)
+            : await reaction.post(ReactionController.store([...args]).url);
+        emit('reactions', response.message_id, response.reactions);
+    } catch {
+        toast.error(reaction.errors.emoji ?? t('chat.action_failed'));
+    }
+}
+
+function jumpToOriginal(): void {
+    const original = document.getElementById(
+        `message-${props.message.reply_to?.id}`,
+    );
+
+    original?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    original?.classList.add('bg-primary/10');
+    window.setTimeout(() => original?.classList.remove('bg-primary/10'), 1500);
+}
+
+const actionClass =
+    'rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground';
 </script>
 
 <template>
-    <article class="px-4 py-1.5 hover:bg-muted/40">
+    <article
+        :id="`message-${message.id}`"
+        class="group relative px-4 py-1.5 transition-colors hover:bg-muted/40"
+    >
+        <button
+            v-if="message.reply_to"
+            type="button"
+            class="mb-0.5 flex max-w-full items-center gap-1 truncate text-xs text-muted-foreground hover:text-foreground"
+            :title="t('chat.jump_to_original')"
+            @click="jumpToOriginal"
+        >
+            <CornerUpLeft class="size-3 shrink-0" />
+            <span class="font-medium">{{
+                message.reply_to.author?.display_name ??
+                t('chat.deleted_member')
+            }}</span>
+            <span class="truncate">{{ message.reply_to.excerpt }}</span>
+        </button>
+        <p
+            v-else-if="message.is_reply"
+            class="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground italic"
+        >
+            <CornerUpLeft class="size-3" />
+            {{ t('chat.reply_deleted') }}
+        </p>
+
         <header class="flex items-baseline gap-2">
             <span
                 class="font-medium"
@@ -40,6 +181,83 @@ const time = computed(() =>
                 >{{ t('chat.edited') }}</span
             >
         </header>
-        <MessageBody :body="message.body" />
+
+        <form v-if="editing" class="mt-1" @submit.prevent="save">
+            <label :for="`edit-${message.id}`" class="sr-only">{{
+                t('chat.edit')
+            }}</label>
+            <textarea
+                :id="`edit-${message.id}`"
+                ref="editor"
+                v-model="edit.body"
+                maxlength="4000"
+                class="field-sizing-content max-h-64 w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/50"
+                @keydown="onEditKeydown"
+            />
+            <p
+                v-if="edit.errors.body"
+                class="text-sm text-red-600 dark:text-red-500"
+            >
+                {{ edit.errors.body }}
+            </p>
+            <p class="text-xs text-muted-foreground">
+                {{ t('chat.editing_hint') }}
+            </p>
+        </form>
+        <MessageBody v-else :body="message.body" />
+
+        <ReactionBar
+            :reactions="message.reactions"
+            :member-id="memberId"
+            :can-react="canReact"
+            @toggle="toggleReaction"
+        />
+
+        <div
+            v-if="!editing"
+            class="absolute -top-3 right-4 hidden items-center gap-0.5 rounded-md border bg-background p-0.5 shadow-sm group-focus-within:flex group-hover:flex has-[[data-state=open]]:flex"
+            role="toolbar"
+            :aria-label="t('chat.message_actions')"
+        >
+            <ReactionBar
+                v-if="canReact && message.reactions.length === 0"
+                class="!mt-0"
+                :reactions="[]"
+                :member-id="memberId"
+                :can-react="canReact"
+                show-add
+                @toggle="toggleReaction"
+            />
+            <button
+                v-if="canPost"
+                type="button"
+                :class="actionClass"
+                :title="t('chat.reply')"
+                @click="emit('reply', message)"
+            >
+                <CornerUpLeft class="size-4" />
+                <span class="sr-only">{{ t('chat.reply') }}</span>
+            </button>
+            <button
+                v-if="own && canPost"
+                type="button"
+                :class="actionClass"
+                :title="t('chat.edit')"
+                @click="startEditing"
+            >
+                <Pencil class="size-4" />
+                <span class="sr-only">{{ t('chat.edit') }}</span>
+            </button>
+            <button
+                v-if="own"
+                type="button"
+                :class="actionClass"
+                :title="t('chat.delete')"
+                @click="destroy"
+            >
+                <Trash2 class="size-4" />
+                <span class="sr-only">{{ t('chat.delete') }}</span>
+            </button>
+        </div>
     </article>
 </template>

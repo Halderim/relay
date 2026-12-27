@@ -12,6 +12,7 @@ use App\Models\Category;
 use App\Models\Channel;
 use App\Models\ChannelOverride;
 use App\Models\Member;
+use App\Models\Message;
 use App\Models\Role;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,11 +51,12 @@ class ChannelController extends Controller
             'channel' => $channel->only(['id', 'name', 'description']),
             'canPost' => Gate::allows('post', $channel),
             'canManage' => Gate::allows('update', $channel),
+            'canReact' => Gate::allows('react', $channel),
             // Newest first. The client shows each page reversed, and older pages
             // are appended as the Member scrolls up (InfiniteScroll in reverse mode).
             'messages' => Inertia::scroll(fn () => MessageResource::collection(
                 $channel->messages()
-                    ->with('author')
+                    ->with(Message::displayRelations())
                     ->orderByDesc('id')
                     ->cursorPaginate(self::HISTORY_PAGE_SIZE)
             )),

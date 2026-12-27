@@ -5,6 +5,7 @@ namespace App\Http\Requests\Chat;
 use App\Models\Channel;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreMessageRequest extends FormRequest
 {
@@ -27,8 +28,13 @@ class StoreMessageRequest extends FormRequest
      */
     public function rules(): array
     {
+        /** @var Channel $channel */
+        $channel = $this->route('channel');
+
         return [
             'body' => ['required', 'string', 'max:4000'],
+            // A Reply answers an earlier Message of the same Channel.
+            'reply_to_id' => ['nullable', 'integer', Rule::exists('messages', 'id')->where('channel_id', $channel->id)],
         ];
     }
 
@@ -39,6 +45,7 @@ class StoreMessageRequest extends FormRequest
     {
         return [
             'body' => __('chat.message'),
+            'reply_to_id' => __('chat.reply_to'),
         ];
     }
 }

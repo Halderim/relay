@@ -4,6 +4,7 @@ use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Controllers\Chat\ChannelOverrideController;
 use App\Http\Controllers\Chat\MessageController;
+use App\Http\Controllers\Chat\ReactionController;
 use App\Http\Controllers\Joining\InviteController;
 use App\Http\Controllers\Joining\JoinController;
 use App\Http\Controllers\SetupController;
@@ -46,6 +47,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('channels/{channel}/messages', [MessageController::class, 'store'])
         ->middleware('throttle:messages')
         ->name('channels.messages.store');
+
+    // A Message is only found through its own Channel.
+    Route::scopeBindings()->group(function () {
+        Route::patch('channels/{channel}/messages/{message}', [MessageController::class, 'update'])
+            ->middleware('throttle:messages')
+            ->name('channels.messages.update');
+        Route::delete('channels/{channel}/messages/{message}', [MessageController::class, 'destroy'])
+            ->name('channels.messages.destroy');
+        Route::post('channels/{channel}/messages/{message}/reactions', [ReactionController::class, 'store'])
+            ->middleware('throttle:reactions')
+            ->name('channels.messages.reactions.store');
+        Route::delete('channels/{channel}/messages/{message}/reactions', [ReactionController::class, 'destroy'])
+            ->middleware('throttle:reactions')
+            ->name('channels.messages.reactions.destroy');
+    });
 });
 
 require __DIR__.'/settings.php';
