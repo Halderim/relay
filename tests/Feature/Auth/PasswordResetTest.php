@@ -1,12 +1,17 @@
 <?php
 
 use App\Models\Member;
+use App\Settings\Setting;
+use App\Settings\Settings;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::resetPasswords());
+    // Password reset by email only exists while SMTP is configured.
+    configureMail();
 });
 
 test('reset password link screen can be rendered', function () {
@@ -75,4 +80,18 @@ test('password cannot be reset with invalid token', function () {
     ]);
 
     $response->assertSessionHasErrors('email');
+});
+
+test('without SMTP, password reset by email is turned off', function () {
+    app(Settings::class)->set(Setting::SmtpHost, null);
+    $member = Member::factory()->create();
+
+    $this->get(route('login'))->assertInertia(fn (AssertableInertia $page) => $page->where('canResetPassword', false));
+    $this->get(route('password.request'))->assertNotFound();
+    $this->post(route('password.email'), ['email' => $member->email])->assertNotFound();
+    $this->get(route('password.reset', ['token' => 'any']))->assertNotFound();
+});
+
+test('with SMTP, the login page offers password reset', function () {
+    $this->get(route('login'))->assertInertia(fn (AssertableInertia $page) => $page->where('canResetPassword', true));
 });

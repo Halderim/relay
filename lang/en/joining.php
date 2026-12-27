@@ -8,7 +8,7 @@ return [
         'approval' => 'Approval',
     ],
     'policy_descriptions' => [
-        'open' => 'Anyone can register and verify their email. Available once email sending is set up and tested.',
+        'open' => 'Anyone can register and must verify their email. Available once a test email has gone through with the saved SMTP settings.',
         'invite_only' => 'People join through Invites that Members create.',
         'approval' => 'People submit a Join Request that an Administrator approves. Invites keep working.',
     ],
@@ -22,6 +22,8 @@ return [
     'invite_unknown' => 'This Invite doesn\'t exist. Check the link, or ask for a new one.',
     'invite_created' => 'Invite created',
     'invite_revoked' => 'Invite revoked',
+    'open_needs_tested_mail' => 'Open needs working mail: save the SMTP settings and send a test email with them first.',
+    'open_description' => 'Create your account. We\'ll send you a link to verify your email.',
     'requests_closed' => 'This Instance doesn\'t take Join Requests. Ask a Member for an Invite.',
     'request_sent' => 'Your Join Request has been sent. You can log in once an Administrator has approved it.',
     'request_pending' => 'Your Join Request is still pending. You can log in once an Administrator has approved it.',
@@ -49,6 +51,7 @@ return [
     'create_account' => 'Create account',
     'send_request' => 'Send Join Request',
     'request_to_join' => 'Request to join',
+    'register' => 'Register',
     'have_account' => 'Already have an account?',
     'log_in' => 'Log in',
 

@@ -1,7 +1,9 @@
 <?php
 
+use App\Mail\MailSettings;
 use App\Models\Member;
 use App\Models\Role;
+use App\Settings\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\FreshInstance;
 use Tests\TestCase;
@@ -91,4 +93,26 @@ function registration(array $overrides = []): array
         'password_confirmation' => 'Correct-Horse-Battery-9',
         ...$overrides,
     ];
+}
+
+/**
+ * Store an SMTP configuration, by default with a recorded successful test send,
+ * so mail counts as configured and Open can be chosen.
+ */
+function configureMail(bool $tested = true): void
+{
+    $smtp = ['host' => 'smtp.example.com', 'port' => 587, 'scheme' => 'smtp', 'username' => 'chat', 'password' => 'secret'];
+
+    app(Settings::class)->setMany([
+        'smtp_host' => $smtp['host'],
+        'smtp_port' => $smtp['port'],
+        'smtp_scheme' => $smtp['scheme'],
+        'smtp_username' => $smtp['username'],
+        'smtp_password' => $smtp['password'],
+        'mail_from_address' => 'chat@example.com',
+    ]);
+
+    if ($tested) {
+        app(MailSettings::class)->recordSuccessfulTest($smtp);
+    }
 }

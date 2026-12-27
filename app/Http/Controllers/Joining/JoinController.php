@@ -20,19 +20,32 @@ use Inertia\Response;
 class JoinController extends Controller
 {
     /**
-     * Without an Invite: the Join Request form under Approval, otherwise a note that
-     * the Instance is invite-only.
+     * Without an Invite: registration under Open, the Join Request form under
+     * Approval, and a note that the Instance is invite-only otherwise.
      */
     public function show(Joining $joining): Response
     {
         return Inertia::render('join/Join', [
-            'mode' => $joining->policy() === JoinPolicy::Approval ? 'request' : 'closed',
+            'mode' => match ($joining->policy()) {
+                JoinPolicy::Open => 'open',
+                JoinPolicy::Approval => 'request',
+                JoinPolicy::InviteOnly => 'closed',
+            },
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]);
     }
 
     public function store(RegisterRequest $request, Joining $joining): RedirectResponse
     {
+        if ($joining->policy() === JoinPolicy::Open) {
+            $member = $joining->registerOpenly($request->account());
+
+            Auth::login($member);
+            $request->session()->regenerate();
+
+            return to_route('verification.notice');
+        }
+
         $joining->requestToJoin($request->account());
 
         return to_route('login')->with('status', __('joining.request_sent'));

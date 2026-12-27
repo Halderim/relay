@@ -2,12 +2,15 @@
 
 namespace App\Providers;
 
+use App\Mail\MailSettings;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -20,7 +23,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One per process: it remembers which mail configuration it last applied.
+        $this->app->singleton(MailSettings::class);
     }
 
     /**
@@ -30,6 +34,23 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureRateLimits();
+        $this->configureMail();
+    }
+
+    /**
+     * Mail comes from the Settings (ADR 0003): applied when the mail manager is
+     * first built, and again before every queued job, so long-running workers pick
+     * up changed Settings without a restart.
+     */
+    protected function configureMail(): void
+    {
+        $this->app->afterResolving('mail.manager', function (MailManager $manager): void {
+            $this->app->make(MailSettings::class)->apply($manager);
+        });
+
+        Queue::before(function (): void {
+            $this->app->make(MailSettings::class)->apply($this->app->make('mail.manager'));
+        });
     }
 
     /**

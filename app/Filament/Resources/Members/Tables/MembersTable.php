@@ -3,9 +3,16 @@
 namespace App\Filament\Resources\Members\Tables;
 
 use App\Models\Member;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class MembersTable
 {
@@ -32,6 +39,39 @@ class MembersTable
             ->defaultSort('display_name')
             ->recordActions([
                 EditAction::make()->label(__('access.edit_roles')),
+                Action::make('resetPassword')
+                    ->label(__('admin.members.reset_password'))
+                    ->icon(Heroicon::OutlinedKey)
+                    ->color('gray')
+                    ->visible(fn (Member $record): bool => Gate::allows('resetPassword', $record))
+                    ->modalDescription(__('admin.members.reset_password_description'))
+                    ->schema([
+                        TextInput::make('password')
+                            ->label(__('admin.members.new_password'))
+                            ->password()
+                            ->revealable()
+                            ->required()
+                            ->rule(Password::default())
+                            ->confirmed()
+                            ->autocomplete('new-password'),
+                        TextInput::make('password_confirmation')
+                            ->label(__('setup.password_confirmation'))
+                            ->password()
+                            ->revealable()
+                            ->required()
+                            ->autocomplete('new-password'),
+                    ])
+                    ->action(function (Member $record, array $data): void {
+                        Gate::authorize('resetPassword', $record);
+
+                        $record->forceFill([
+                            'password' => $data['password'],
+                            // Ends "remember me" logins on the Member's other devices.
+                            'remember_token' => Str::random(60),
+                        ])->save();
+
+                        Notification::make()->success()->title(__('admin.members.password_reset', ['member' => $record->display_name]))->send();
+                    }),
             ]);
     }
 }

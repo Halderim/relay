@@ -14,8 +14,8 @@ import AuthLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import { login } from '@/routes';
 
 const props = defineProps<{
-    /** invite: register through a usable Invite; request: send a Join Request; closed: invite-only without an Invite; invalid: an unusable Invite. */
-    mode: 'invite' | 'request' | 'closed' | 'invalid';
+    /** invite: register through a usable Invite; open: register under Open; request: send a Join Request; closed: invite-only without an Invite; invalid: an unusable Invite. */
+    mode: 'invite' | 'open' | 'request' | 'closed' | 'invalid';
     code?: string;
     reason?: string | null;
     passwordRules: string;
@@ -39,6 +39,8 @@ const description = computed(() => {
     switch (props.mode) {
         case 'invite':
             return t('joining.invite_description');
+        case 'open':
+            return t('joining.open_description');
         case 'request':
             return t('joining.request_description');
         case 'closed':
@@ -60,7 +62,7 @@ const form = computed(() =>
 
     <AuthLayout :title="title" :description="description">
         <Form
-            v-if="mode === 'invite' || mode === 'request'"
+            v-if="mode !== 'closed' && mode !== 'invalid'"
             v-bind="form"
             :reset-on-success="['password', 'password_confirmation']"
             v-slot="{ errors, processing }"
@@ -145,9 +147,9 @@ const form = computed(() =>
                 >
                     <Spinner v-if="processing" />
                     {{
-                        mode === 'invite'
-                            ? t('joining.create_account')
-                            : t('joining.send_request')
+                        mode === 'request'
+                            ? t('joining.send_request')
+                            : t('joining.create_account')
                     }}
                 </Button>
             </div>

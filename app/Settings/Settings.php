@@ -3,7 +3,9 @@
 namespace App\Settings;
 
 use App\Joining\JoinPolicy;
+use App\Mail\MailSettings;
 use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -24,9 +26,20 @@ class Settings
     {
         $stored = $this->stored();
 
-        return array_key_exists($setting->value, $stored)
-            ? $stored[$setting->value]
-            : $setting->default();
+        if (! array_key_exists($setting->value, $stored) || $stored[$setting->value] === null) {
+            return $setting->default();
+        }
+
+        $value = $stored[$setting->value];
+
+        return $setting->isSecret() && is_string($value) ? Crypt::decryptString($value) : $value;
+    }
+
+    public function nullableString(Setting $setting): ?string
+    {
+        $value = $this->get($setting);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     public function string(Setting $setting): string
@@ -94,8 +107,14 @@ class Settings
             attributes: collect($settings)->mapWithKeys(fn (Setting $setting) => [$setting->value => __($setting->label())])->all(),
         )->validate();
 
+        $this->ensureOpenHasTestedMail($values);
+
         DB::transaction(function () use ($values) {
             foreach ($values as $key => $value) {
+                if (Setting::from($key)->isSecret() && is_string($value)) {
+                    $value = Crypt::encryptString($value);
+                }
+
                 DB::table('settings')->upsert(
                     ['key' => $key, 'value' => json_encode($value, JSON_THROW_ON_ERROR), 'updated_at' => now()],
                     ['key'],
@@ -108,6 +127,36 @@ class Settings
         // so no request can cache the old values in between.
         $this->cache->forget(self::CACHE_KEY);
         DB::afterCommit(fn () => $this->cache->forget(self::CACHE_KEY));
+    }
+
+    /**
+     * Open always sends verification emails, so it needs an SMTP configuration
+     * that a test send has proven, judged on the values as they will be stored.
+     *
+     * @param  array<string, mixed>  $values
+     *
+     * @throws ValidationException
+     */
+    private function ensureOpenHasTestedMail(array $values): void
+    {
+        $value = fn (Setting $setting): mixed => array_key_exists($setting->value, $values) ? $values[$setting->value] : $this->get($setting);
+
+        if ($value(Setting::JoinPolicy) !== JoinPolicy::Open->value) {
+            return;
+        }
+
+        $tested = $value(Setting::SmtpTested);
+        $signature = MailSettings::signature([
+            'host' => $value(Setting::SmtpHost),
+            'port' => $value(Setting::SmtpPort),
+            'scheme' => $value(Setting::SmtpScheme),
+            'username' => $value(Setting::SmtpUsername),
+            'password' => $value(Setting::SmtpPassword),
+        ]);
+
+        if (! is_array($tested) || ! is_string($value(Setting::SmtpHost)) || ($tested['signature'] ?? null) !== $signature) {
+            throw ValidationException::withMessages([Setting::JoinPolicy->value => __('joining.open_needs_tested_mail')]);
+        }
     }
 
     /**
