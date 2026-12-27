@@ -20,6 +20,7 @@ function message(id: number, overrides: Partial<Message> = {}): Message {
         reply_to: null,
         reactions: [],
         mentions: { member_ids: [], role_ids: [] },
+        attachments: [],
         ...overrides,
     };
 }

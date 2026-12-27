@@ -47,6 +47,28 @@ return [
             'report' => false,
         ],
 
+        // Attachments on the `storage` volume (the default Attachment storage).
+        'attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/attachments'),
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // Attachments on S3-compatible storage. Configured at runtime from the
+        // Settings (App\Attachments\AttachmentStorage), never from .env.
+        'attachments_s3' => [
+            'driver' => 's3',
+            'key' => null,
+            'secret' => null,
+            'region' => 'us-east-1',
+            'bucket' => null,
+            'endpoint' => null,
+            'use_path_style_endpoint' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

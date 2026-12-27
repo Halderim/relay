@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Chat\AttachmentController;
 use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Controllers\Chat\ChannelOverrideController;
@@ -62,7 +63,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('channels/{channel}/messages/{message}/reactions', [ReactionController::class, 'destroy'])
             ->middleware('throttle:reactions')
             ->name('channels.messages.reactions.destroy');
+        Route::get('channels/{channel}/messages/{message}/attachments', [AttachmentController::class, 'index'])
+            ->middleware('throttle:reactions')
+            ->name('channels.messages.attachments.index');
     });
+
+    // Signed and short-lived; the controller also checks that the viewer can see the Message.
+    Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])
+        ->middleware('signed:relative')
+        ->name('attachments.show');
 });
 
 require __DIR__.'/settings.php';

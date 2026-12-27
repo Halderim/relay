@@ -23,6 +23,16 @@ enum Setting: string
     case MailFromAddress = 'mail_from_address';
     case MailFromName = 'mail_from_name';
     case SmtpTested = 'smtp_tested';
+    case AttachmentStorage = 'attachment_storage';
+    case S3Bucket = 's3_bucket';
+    case S3Region = 's3_region';
+    case S3Endpoint = 's3_endpoint';
+    case S3PathStyle = 's3_path_style';
+    case S3Key = 's3_key';
+    case S3Secret = 's3_secret';
+    case AttachmentMaxSize = 'attachment_max_size';
+    case AttachmentMaxFiles = 'attachment_max_files';
+    case AttachmentTypes = 'attachment_types';
 
     /**
      * The value returned while the Setting has never been written.
@@ -36,6 +46,17 @@ enum Setting: string
             self::SmtpPort => 587,
             self::SmtpScheme => 'smtp',
             self::SmtpHost, self::SmtpUsername, self::SmtpPassword, self::MailFromAddress, self::MailFromName, self::SmtpTested => null,
+            // The `storage` volume, which the backup service archives.
+            self::AttachmentStorage => 'local',
+            self::S3Region => 'us-east-1',
+            self::S3PathStyle => false,
+            self::S3Bucket, self::S3Endpoint, self::S3Key, self::S3Secret => null,
+            // Megabytes per file.
+            self::AttachmentMaxSize => 10,
+            // Files per Message.
+            self::AttachmentMaxFiles => 10,
+            // File extensions, lowercase.
+            self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
 
@@ -58,6 +79,31 @@ enum Setting: string
             self::MailFromName => ['nullable', 'string', 'max:100'],
             // The last successful test send: when, and for which SMTP configuration (see MailSettings::signature()).
             self::SmtpTested => ['nullable', 'array:at,signature'],
+            self::AttachmentStorage => ['required', 'string', Rule::in(['local', 's3'])],
+            self::S3Bucket, self::S3Key, self::S3Secret => ['nullable', 'string', 'max:255'],
+            self::S3Region => ['required', 'string', 'max:64'],
+            // For S3-compatible services such as MinIO or Cloudflare R2; empty means Amazon S3.
+            self::S3Endpoint => ['nullable', 'url:http,https', 'max:255'],
+            self::S3PathStyle => ['required', 'boolean'],
+            // docker/php.ini and nginx allow 100 MB per file.
+            self::AttachmentMaxSize => ['required', 'integer', 'between:1,100'],
+            // PHP's max_file_uploads (docker/php.ini) accepts 20 files per request.
+            self::AttachmentMaxFiles => ['required', 'integer', 'between:1,20'],
+            self::AttachmentTypes => ['required', 'array', 'min:1', 'max:100'],
+        };
+    }
+
+    /**
+     * Rules for each item of a list Setting, applied as `key.*`.
+     *
+     * @return array<int, mixed>
+     */
+    public function itemRules(): array
+    {
+        return match ($this) {
+            // An extension without the dot, such as pdf.
+            self::AttachmentTypes => ['required', 'string', 'regex:/^[a-z0-9]{1,10}$/', 'distinct'],
+            default => [],
         };
     }
 
@@ -74,6 +120,6 @@ enum Setting: string
      */
     public function isSecret(): bool
     {
-        return $this === self::SmtpPassword;
+        return $this === self::SmtpPassword || $this === self::S3Secret;
     }
 }

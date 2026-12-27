@@ -50,6 +50,31 @@ export type Message = {
     } | null;
     reactions: ReactionGroup[];
     mentions: { member_ids: number[]; role_ids: number[] };
+    attachments: Attachment[];
+};
+
+/** A file of a Message. Its URLs are signed and stop working at expires_at. */
+export type Attachment = {
+    id: number;
+    name: string;
+    size: number;
+    /** An image the browser may show inline; width and height are then known. */
+    is_image: boolean;
+    width: number | null;
+    height: number | null;
+    url: string;
+    /** Null until the queue has made one, and for images that don't need one. */
+    thumbnail_url: string | null;
+    expires_at: string;
+};
+
+/** What uploads are checked against, from the Settings. */
+export type AttachmentRules = {
+    /** Bytes per file. */
+    maxSize: number;
+    maxFiles: number;
+    /** Allowed file extensions, lowercase. */
+    types: string[];
 };
 
 /** One emoji on a Message, with the Members who chose it, in order of first use. */

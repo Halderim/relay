@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Access\Authorisation;
 use App\Access\Permission;
+use App\Attachments\AttachmentStorage;
 use App\Joining\JoinPolicy;
 use App\Mail\MailSettings;
 use App\Mail\SmtpTester;
@@ -14,7 +15,9 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -76,6 +79,17 @@ class Settings extends Page
             Setting::SmtpPassword->value => null,
             Setting::MailFromAddress->value => $settings->nullableString(Setting::MailFromAddress),
             Setting::MailFromName->value => $settings->nullableString(Setting::MailFromName),
+            Setting::AttachmentStorage->value => $settings->string(Setting::AttachmentStorage),
+            Setting::S3Bucket->value => $settings->nullableString(Setting::S3Bucket),
+            Setting::S3Region->value => $settings->string(Setting::S3Region),
+            Setting::S3Endpoint->value => $settings->nullableString(Setting::S3Endpoint),
+            Setting::S3PathStyle->value => $settings->bool(Setting::S3PathStyle),
+            Setting::S3Key->value => $settings->nullableString(Setting::S3Key),
+            // Like the SMTP password, never sent to the browser; empty keeps it.
+            Setting::S3Secret->value => null,
+            Setting::AttachmentMaxSize->value => $settings->int(Setting::AttachmentMaxSize),
+            Setting::AttachmentMaxFiles->value => $settings->int(Setting::AttachmentMaxFiles),
+            Setting::AttachmentTypes->value => $settings->attachmentTypes(),
         ]);
     }
 
@@ -145,6 +159,78 @@ class Settings extends Page
                                 ->action(fn (SmtpTester $tester, MailSettings $mail) => $this->sendTestMail($tester, $mail)),
                         ])->columnSpanFull(),
                     ]),
+                Section::make(__('admin.settings.attachments'))
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make(Setting::AttachmentMaxSize->value)
+                            ->label(__(Setting::AttachmentMaxSize->label()))
+                            ->integer()
+                            ->suffix('MB')
+                            ->rules(Setting::AttachmentMaxSize->rules())
+                            ->required(),
+                        TextInput::make(Setting::AttachmentMaxFiles->value)
+                            ->label(__(Setting::AttachmentMaxFiles->label()))
+                            ->helperText(__('admin.settings.attachment_max_files_help'))
+                            ->integer()
+                            ->rules(Setting::AttachmentMaxFiles->rules())
+                            ->required(),
+                        TagsInput::make(Setting::AttachmentTypes->value)
+                            ->label(__(Setting::AttachmentTypes->label()))
+                            ->helperText(__('admin.settings.attachment_types_help'))
+                            // Each type is checked by the Settings module once save() has normalised it.
+                            ->rules(Setting::AttachmentTypes->rules())
+                            ->required(),
+                        Radio::make(Setting::AttachmentStorage->value)
+                            ->label(__(Setting::AttachmentStorage->label()))
+                            ->options([
+                                'local' => __('admin.settings.storage_local'),
+                                's3' => __('admin.settings.storage_s3'),
+                            ])
+                            ->descriptions([
+                                'local' => __('admin.settings.storage_local_help'),
+                                's3' => __('admin.settings.storage_s3_help'),
+                            ])
+                            ->rules(Setting::AttachmentStorage->rules())
+                            ->required()
+                            ->live()
+                            ->columnSpanFull(),
+                        TextInput::make(Setting::S3Bucket->value)
+                            ->label(__(Setting::S3Bucket->label()))
+                            ->rules(Setting::S3Bucket->rules())
+                            ->requiredIf(Setting::AttachmentStorage->value, 's3')
+                            ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                        TextInput::make(Setting::S3Region->value)
+                            ->label(__(Setting::S3Region->label()))
+                            ->rules(Setting::S3Region->rules())
+                            ->required()
+                            ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                        TextInput::make(Setting::S3Endpoint->value)
+                            ->label(__(Setting::S3Endpoint->label()))
+                            ->helperText(__('admin.settings.s3_endpoint_help'))
+                            ->url()
+                            ->rules(Setting::S3Endpoint->rules())
+                            ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                        Toggle::make(Setting::S3PathStyle->value)
+                            ->label(__(Setting::S3PathStyle->label()))
+                            ->helperText(__('admin.settings.s3_path_style_help'))
+                            ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                        TextInput::make(Setting::S3Key->value)
+                            ->label(__(Setting::S3Key->label()))
+                            ->rules(Setting::S3Key->rules())
+                            ->autocomplete('off')
+                            ->requiredIf(Setting::AttachmentStorage->value, 's3')
+                            ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                        TextInput::make(Setting::S3Secret->value)
+                            ->label(__(Setting::S3Secret->label()))
+                            ->password()
+                            ->revealable()
+                            ->autocomplete('new-password')
+                            ->placeholder(fn (InstanceSettings $settings): ?string => $settings->nullableString(Setting::S3Secret) !== null ? (string) __('admin.settings.password_kept') : null)
+                            ->rules(Setting::S3Secret->rules())
+                            // Only needed when none is stored yet.
+                            ->required(fn (Get $get, InstanceSettings $settings): bool => $get(Setting::AttachmentStorage->value) === 's3' && $settings->nullableString(Setting::S3Secret) === null)
+                            ->visible(fn (Get $get): bool => $get(Setting::AttachmentStorage->value) === 's3'),
+                    ]),
                 Section::make(__('admin.settings.joining'))->schema([
                     Radio::make(Setting::JoinPolicy->value)
                         ->label(__(Setting::JoinPolicy->label()))
@@ -176,14 +262,27 @@ class Settings extends Page
         ]);
     }
 
-    public function save(InstanceSettings $settings, MailSettings $mail): void
+    public function save(InstanceSettings $settings, MailSettings $mail, AttachmentStorage $storage): void
     {
         /** @var array<string, mixed> $state */
         $state = $this->form->getState();
 
-        // An empty password field keeps the stored password.
-        if (blank($state[Setting::SmtpPassword->value] ?? null)) {
-            unset($state[Setting::SmtpPassword->value]);
+        // An empty password field keeps the stored password; S3 fields hidden
+        // while local storage is chosen keep their stored values.
+        foreach ([Setting::SmtpPassword, Setting::S3Secret] as $secret) {
+            if (blank($state[$secret->value] ?? null)) {
+                unset($state[$secret->value]);
+            }
+        }
+
+        // Typed as ".PDF" or "pdf", stored as "pdf".
+        if (is_array($state[Setting::AttachmentTypes->value] ?? null)) {
+            $state[Setting::AttachmentTypes->value] = collect($state[Setting::AttachmentTypes->value])
+                ->map(fn (mixed $type): string => strtolower(ltrim(trim((string) $type), '.')))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
         }
 
         try {
@@ -196,8 +295,10 @@ class Settings extends Page
         }
 
         $mail->apply(app('mail.manager'));
+        $storage->apply(app('filesystem'));
 
         $this->data[Setting::SmtpPassword->value] = null;
+        $this->data[Setting::S3Secret->value] = null;
 
         Notification::make()
             ->success()

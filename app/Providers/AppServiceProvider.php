@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Attachments\AttachmentStorage;
 use App\Mail\MailSettings;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\Request;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Date;
@@ -25,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per process: it remembers which mail configuration it last applied.
         $this->app->singleton(MailSettings::class);
+        $this->app->singleton(AttachmentStorage::class);
     }
 
     /**
@@ -35,6 +38,21 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureRateLimits();
         $this->configureMail();
+        $this->configureAttachmentStorage();
+    }
+
+    /**
+     * Attachment storage comes from the Settings (ADR 0003), applied the same way as mail.
+     */
+    protected function configureAttachmentStorage(): void
+    {
+        $this->app->afterResolving('filesystem', function (FilesystemManager $manager): void {
+            $this->app->make(AttachmentStorage::class)->apply($manager);
+        });
+
+        Queue::before(function (): void {
+            $this->app->make(AttachmentStorage::class)->apply($this->app->make('filesystem'));
+        });
     }
 
     /**

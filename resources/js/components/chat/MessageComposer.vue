@@ -1,17 +1,27 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { CornerUpLeft, SendHorizontal, X } from '@lucide/vue';
-import { nextTick, ref, watch } from 'vue';
+import {
+    CornerUpLeft,
+    FileText,
+    Paperclip,
+    SendHorizontal,
+    X,
+} from '@lucide/vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import MessageController from '@/actions/App/Http/Controllers/Chat/MessageController';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/composables/useTranslations';
-import type { Channel, Message } from '@/types';
+import { acceptFiles, formatSize } from '@/lib/attachments';
+import type { AttachmentRules, Channel, Message } from '@/types';
 
 const props = defineProps<{
     channel: Channel;
     /** The Message being answered, chosen from its actions. */
     replyTo?: Message | null;
+    /** Whether the Member may attach files here. */
+    canAttach?: boolean;
+    attachmentRules?: AttachmentRules;
 }>();
 
 const emit = defineEmits<{
@@ -20,8 +30,70 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useTranslations();
-const form = useForm({ body: '', reply_to_id: null as number | null });
+const form = useForm({
+    body: '',
+    reply_to_id: null as number | null,
+    files: [] as File[],
+});
 const textarea = ref<HTMLTextAreaElement | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
+/** Files refused before upload, and why. */
+const fileErrors = ref<string[]>([]);
+const dragging = ref(false);
+
+const accept = computed(() =>
+    (props.attachmentRules?.types ?? []).map((type) => `.${type}`).join(','),
+);
+const empty = computed(
+    () => form.body.trim() === '' && form.files.length === 0,
+);
+/** The server's complaints about single files, keyed files.0, files.1, …. */
+const serverFileErrors = computed(() =>
+    Object.entries(form.errors)
+        .filter(([key]) => key === 'files' || key.startsWith('files.'))
+        .map(([, message]) => message),
+);
+
+function addFiles(added: File[]): void {
+    if (!props.canAttach || !props.attachmentRules || added.length === 0) {
+        return;
+    }
+
+    const { files, errors } = acceptFiles(
+        form.files,
+        added,
+        props.attachmentRules,
+        t,
+    );
+    form.files = files;
+    fileErrors.value = errors;
+}
+
+function removeFile(index: number): void {
+    form.files = form.files.filter((_, i) => i !== index);
+    fileErrors.value = [];
+}
+
+function onPicked(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    addFiles([...(input.files ?? [])]);
+    // Picking the same file again after removing it still fires change.
+    input.value = '';
+}
+
+function onPaste(event: ClipboardEvent): void {
+    const files = [...(event.clipboardData?.files ?? [])];
+
+    if (files.length > 0 && props.canAttach) {
+        event.preventDefault();
+        addFiles(files);
+    }
+}
+
+function onDrop(event: DragEvent): void {
+    dragging.value = false;
+    addFiles([...(event.dataTransfer?.files ?? [])]);
+}
 
 watch(
     () => props.replyTo,
@@ -37,17 +109,19 @@ watch(
 );
 
 function send(): void {
-    if (form.processing || form.body.trim() === '') {
+    if (form.processing || empty.value) {
         return;
     }
 
     form.submit(MessageController.store(props.channel.id), {
+        // Files go as multipart form data; Inertia switches to it when there are any.
         preserveScroll: true,
         // The history is a merged scroll prop; start it over from the newest page
         // so the new Message shows up without being merged in twice.
         reset: ['messages'],
         onSuccess: () => {
             form.reset();
+            fileErrors.value = [];
             emit('cancelReply');
             emit('posted');
         },
@@ -65,7 +139,13 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-    <form class="border-t px-4 py-3" @submit.prevent="send">
+    <form
+        class="border-t px-4 py-3"
+        @submit.prevent="send"
+        @dragover.prevent="dragging = !!canAttach"
+        @dragleave.self="dragging = false"
+        @drop.prevent="onDrop"
+    >
         <div
             v-if="replyTo"
             class="mb-2 flex items-center gap-2 text-xs text-muted-foreground"
@@ -88,9 +168,54 @@ function onKeydown(event: KeyboardEvent): void {
                 <span class="sr-only">{{ t('chat.cancel_reply') }}</span>
             </button>
         </div>
+        <ul v-if="form.files.length > 0" class="mb-2 flex flex-wrap gap-1.5">
+            <li
+                v-for="(file, index) in form.files"
+                :key="`${file.name}-${index}`"
+                class="flex max-w-60 items-center gap-1.5 rounded-md border bg-muted/40 py-1 pr-1 pl-2 text-xs"
+            >
+                <FileText class="size-3.5 shrink-0 text-muted-foreground" />
+                <span class="truncate">{{ file.name }}</span>
+                <span class="shrink-0 text-muted-foreground">{{
+                    formatSize(file.size)
+                }}</span>
+                <button
+                    type="button"
+                    class="rounded p-0.5 hover:bg-muted hover:text-foreground"
+                    :title="t('chat.remove_attachment', { name: file.name })"
+                    @click="removeFile(index)"
+                >
+                    <X class="size-3" />
+                    <span class="sr-only">{{
+                        t('chat.remove_attachment', { name: file.name })
+                    }}</span>
+                </button>
+            </li>
+        </ul>
         <div
             class="flex items-end gap-2 rounded-lg border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring/50"
+            :class="{ 'ring-2 ring-ring/50': dragging }"
         >
+            <template v-if="canAttach">
+                <input
+                    ref="fileInput"
+                    type="file"
+                    multiple
+                    class="hidden"
+                    :accept="accept"
+                    @change="onPicked"
+                />
+                <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    :title="t('chat.attach_files')"
+                    @click="fileInput?.click()"
+                >
+                    <Paperclip />
+                    <span class="sr-only">{{ t('chat.attach_files') }}</span>
+                </Button>
+            </template>
             <label :for="`composer-${channel.id}`" class="sr-only">{{
                 t('chat.message')
             }}</label>
@@ -107,12 +232,13 @@ function onKeydown(event: KeyboardEvent): void {
                 :aria-describedby="`composer-hint-${channel.id}`"
                 v-focus
                 @keydown="onKeydown"
+                @paste="onPaste"
             />
             <Button
                 type="submit"
                 size="icon"
                 variant="ghost"
-                :disabled="form.processing || form.body.trim() === ''"
+                :disabled="form.processing || empty"
                 :title="t('chat.send')"
             >
                 <SendHorizontal />
@@ -121,6 +247,18 @@ function onKeydown(event: KeyboardEvent): void {
         </div>
         <InputError class="mt-1" :message="form.errors.body" />
         <InputError class="mt-1" :message="form.errors.reply_to_id" />
+        <InputError
+            v-for="error in [...fileErrors, ...serverFileErrors]"
+            :key="error"
+            class="mt-1"
+            :message="error"
+        />
+        <progress
+            v-if="form.progress && form.files.length > 0"
+            class="mt-1 h-1 w-full"
+            :value="form.progress.percentage"
+            max="100"
+        />
         <p
             :id="`composer-hint-${channel.id}`"
             class="mt-1 text-xs text-muted-foreground"

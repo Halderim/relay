@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property-read Message|null $replyTo
  * @property-read Collection<int, Reaction> $reactions
  * @property-read Collection<int, Mention> $mentions
+ * @property-read Collection<int, Attachment> $attachments
  */
 #[Fillable(['body'])]
 class Message extends Model
@@ -41,6 +42,15 @@ class Message extends Model
     protected $attributes = [
         'is_reply' => false,
     ];
+
+    protected static function booted(): void
+    {
+        // The database drops the rows with the Message; deleting them one by one
+        // also erases their files (ADR 0004).
+        static::deleting(function (Message $message): void {
+            $message->attachments()->each(fn (Attachment $attachment) => $attachment->delete());
+        });
+    }
 
     /**
      * @return BelongsTo<Channel, $this>
@@ -88,6 +98,14 @@ class Message extends Model
     }
 
     /**
+     * @return HasMany<Attachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
+    /**
      * Answer an earlier Message.
      */
     public function replyingTo(Message $original): static
@@ -117,7 +135,7 @@ class Message extends Model
      */
     public static function displayRelations(): array
     {
-        return ['author', 'replyTo.author', 'reactions', 'mentions'];
+        return ['author', 'replyTo.author', 'reactions', 'mentions', 'attachments'];
     }
 
     /**

@@ -55,4 +55,10 @@ class ChannelPolicy
     {
         return $this->authorisation->can($member, Permission::AddReactions, $channel);
     }
+
+    public function attach(Member $member, Channel $channel): bool
+    {
+        return $this->post($member, $channel)
+            && $this->authorisation->can($member, Permission::AttachFiles, $channel);
+    }
 }

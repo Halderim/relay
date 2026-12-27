@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Chat;
 
+use App\Attachments\Attachments;
 use App\Chat\Mentions;
 use App\Chat\Unread;
 use App\Events\ChannelActivity;
@@ -18,14 +19,19 @@ use App\Models\Message;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use League\Flysystem\FilesystemException;
 
 class MessageController extends Controller
 {
     public function __construct(
         private readonly Mentions $mentions,
         private readonly Unread $unread,
+        private readonly Attachments $attachments,
     ) {}
 
     public function store(StoreMessageRequest $request, Channel $channel): RedirectResponse
@@ -40,7 +46,20 @@ class MessageController extends Controller
             $message->replyingTo($channel->messages()->findOrFail($request->integer('reply_to_id')));
         }
 
-        $message->save();
+        /** @var array<int, UploadedFile> $files */
+        $files = $request->file('files', []);
+
+        try {
+            DB::transaction(function () use ($message, $files): void {
+                $message->save();
+                $this->attachments->attach($message, $files);
+            });
+        } catch (FilesystemException $exception) {
+            // The storage Settings point at storage that doesn't work right now.
+            report($exception);
+
+            throw ValidationException::withMessages(['files' => __('chat.attachment_storage_failed')]);
+        }
 
         $mentioned = $this->mentions->sync($message, $author);
         // Writing in a Channel means having read it.
@@ -61,12 +80,16 @@ class MessageController extends Controller
         Gate::authorize('view', $channel);
         Gate::authorize('update', $message);
 
-        $request->validate(['body' => ['required', 'string', 'max:4000']], attributes: ['body' => __('chat.message')]);
+        // A Message of only Attachments may stay without text.
+        $request->validate(
+            ['body' => [$message->attachments()->exists() ? 'nullable' : 'required', 'string', 'max:4000']],
+            attributes: ['body' => __('chat.message')],
+        );
 
         /** @var Member $author */
         $author = $request->user();
 
-        $message->edit($request->string('body')->toString());
+        $message->edit((string) $request->input('body', ''));
         // Only Members the edit newly Mentions are notified.
         $mentioned = $this->mentions->sync($message, $author);
         $message->load(Message::displayRelations());
