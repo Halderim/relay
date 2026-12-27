@@ -27,4 +27,14 @@ class MemberPolicy
         return $this->authorisation->can($member, Permission::ManageRoles)
             && $this->authorisation->outranks($member, $target);
     }
+
+    /**
+     * Setting a new password for a Member, for when they can't reset it by email.
+     * Like changing Roles, it needs a rank above theirs: otherwise it would be a
+     * way to take over a superior's account.
+     */
+    public function resetPassword(Member $member, Member $target): bool
+    {
+        return $this->update($member, $target);
+    }
 }

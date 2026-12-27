@@ -6,6 +6,7 @@ use App\Models\Invite;
 use App\Models\JoinRequest;
 use App\Models\Member;
 use App\Settings\Settings;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -50,6 +51,27 @@ class Joining
 
             return $member;
         });
+    }
+
+    /**
+     * Register under the Open Join Policy. The email must be verified before the
+     * Member can use the Instance; the Registered event sends the link.
+     *
+     * @param  array{email: string, username: string, display_name: string, password: string}  $input  validated input
+     *
+     * @throws ValidationException when the Join Policy isn't Open
+     */
+    public function registerOpenly(array $input): Member
+    {
+        if ($this->policy() !== JoinPolicy::Open) {
+            throw ValidationException::withMessages(['email' => __('joining.requests_closed')]);
+        }
+
+        $member = Member::query()->create($input);
+
+        event(new Registered($member));
+
+        return $member;
     }
 
     /**

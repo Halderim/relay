@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePasswordResetIsAvailable;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LeaveInertiaForAdminPanel;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             RedirectToSetup::class,
+            EnsurePasswordResetIsAvailable::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             LeaveInertiaForAdminPanel::class,

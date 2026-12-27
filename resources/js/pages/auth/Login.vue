@@ -23,7 +23,7 @@ defineOptions({
 defineProps<{
     status?: string;
     canResetPassword: boolean;
-    canRequestToJoin: boolean;
+    joinPolicy: 'open' | 'invite_only' | 'approval';
 }>();
 </script>
 
@@ -104,11 +104,13 @@ defineProps<{
         </div>
 
         <div
-            v-if="canRequestToJoin"
+            v-if="joinPolicy !== 'invite_only'"
             class="text-center text-sm text-muted-foreground"
         >
             Don't have an account?
-            <TextLink :href="join()" :tabindex="6">Request to join</TextLink>
+            <TextLink :href="join()" :tabindex="6">{{
+                joinPolicy === 'open' ? 'Sign up' : 'Request to join'
+            }}</TextLink>
         </div>
     </Form>
 </template>

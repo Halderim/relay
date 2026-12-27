@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetMemberPassword;
-use App\Joining\JoinPolicy;
+use App\Mail\MailSettings;
 use App\Models\JoinRequest;
 use App\Models\Member;
 use App\Settings\Settings;
@@ -83,8 +83,8 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'canRequestToJoin' => app(Settings::class)->joinPolicy() === JoinPolicy::Approval,
+            'canResetPassword' => Features::enabled(Features::resetPasswords()) && app(MailSettings::class)->isConfigured(),
+            'joinPolicy' => app(Settings::class)->joinPolicy()->value,
             'status' => $request->session()->get('status'),
         ]));
 
