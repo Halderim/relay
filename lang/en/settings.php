@@ -27,6 +27,7 @@ return [
     'logo' => 'Logo',
     'accent_color' => 'Accent colour',
     'default_language' => 'Default language',
+    'join_request_retention_days' => 'Keep rejected Join Requests for',
     'test_mail_subject' => 'Test email',
     'test_mail_body' => 'This test email shows that the SMTP settings of your Instance work.',
 ];

@@ -163,11 +163,38 @@ describe('under Approval', function () {
         $this->assertGuest();
     });
 
-    test('logging in after a rejection says so', function () {
-        JoinRequest::factory()->rejected()->create(['email' => 'ada@example.com', 'password' => 'Correct-Horse-Battery-9']);
+    test('after a rejection the password is gone, so logging in tells nothing apart', function () {
+        $this->post(route('join.store'), registration());
+        JoinRequest::query()->sole()->reject();
 
+        expect(JoinRequest::query()->sole()->password)->toBeNull();
         $this->post(route('login.store'), ['email' => 'ada@example.com', 'password' => 'Correct-Horse-Battery-9'])
-            ->assertSessionHasErrors(['email' => __('joining.request_rejected')]);
+            ->assertSessionHasErrors(['email' => __('auth.failed')]);
+    });
+
+    test('a rejected person can apply again with the same email and username', function () {
+        $this->post(route('join.store'), registration());
+        JoinRequest::query()->sole()->reject();
+
+        $this->post(route('join.store'), registration())->assertSessionHasNoErrors();
+
+        expect(JoinRequest::query()->pending()->count())->toBe(1);
+    });
+
+    test('a rejected person can join through an Invite', function () {
+        $this->post(route('join.store'), registration());
+        JoinRequest::query()->sole()->reject();
+        $invite = Invite::factory()->create();
+
+        $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('dashboard'));
+
+        expect(Member::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
+    });
+
+    test('a pending request still holds its email and username back', function () {
+        $this->post(route('join.store'), registration());
+
+        $this->post(route('join.store'), registration())->assertSessionHasErrors(['email', 'username']);
     });
 
     test('a wrong password reveals nothing about the Join Request', function () {

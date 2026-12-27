@@ -38,6 +38,7 @@ enum Setting: string
     case Logo = 'logo';
     case AccentColor = 'accent_color';
     case DefaultLanguage = 'default_language';
+    case JoinRequestRetentionDays = 'join_request_retention_days';
 
     /**
      * The value returned while the Setting has never been written.
@@ -68,6 +69,8 @@ enum Setting: string
             // No logo or accent colour: the built-in mark and theme.
             self::Logo, self::AccentColor => null,
             self::DefaultLanguage => 'en',
+            // Rejected Join Requests stay visible to Administrators this long, then are erased.
+            self::JoinRequestRetentionDays => 30,
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
@@ -108,6 +111,7 @@ enum Setting: string
             self::Logo => ['nullable', 'string', 'max:255', 'regex:/^branding\/[^\/]+$/'],
             self::AccentColor => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             self::DefaultLanguage => ['required', 'string', Rule::in(Branding::LOCALES)],
+            self::JoinRequestRetentionDays => ['required', 'integer', 'between:1,365'],
         };
     }
 

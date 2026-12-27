@@ -27,6 +27,7 @@ return [
     'logo' => 'Logo',
     'accent_color' => 'Akzentfarbe',
     'default_language' => 'Standardsprache',
+    'join_request_retention_days' => 'Abgelehnte Beitrittsanfragen aufbewahren für',
     'test_mail_subject' => 'Test-E-Mail',
     'test_mail_body' => 'Diese Test-E-Mail zeigt, dass die SMTP-Einstellungen deiner Instanz funktionieren.',
 ];

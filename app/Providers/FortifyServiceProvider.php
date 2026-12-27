@@ -75,12 +75,11 @@ class FortifyServiceProvider extends ServiceProvider
             return $member;
         }
 
-        $joinRequest = JoinRequest::query()->where('email', $email)->first();
+        // A rejected request has no password left (ADR 0004), so only a pending one can be told apart.
+        $joinRequest = JoinRequest::query()->pending()->where('email', $email)->first();
 
-        if ($joinRequest !== null && Hash::check($password, $joinRequest->password)) {
-            throw ValidationException::withMessages([
-                Fortify::username() => $joinRequest->isPending() ? __('joining.request_pending') : __('joining.request_rejected'),
-            ]);
+        if ($joinRequest !== null && Hash::check($password, (string) $joinRequest->password)) {
+            throw ValidationException::withMessages([Fortify::username() => __('joining.request_pending')]);
         }
 
         return null;

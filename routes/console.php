@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Daily: an export is offered for DataExport::KEEP_DAYS days, then erased (ADR 0004).
 Schedule::command('exports:prune')->daily()->withoutOverlapping();
+
+// Daily: rejected Join Requests are kept for the retention Setting, then erased (ADR 0004).
+Schedule::command('join-requests:prune')->daily()->withoutOverlapping();
