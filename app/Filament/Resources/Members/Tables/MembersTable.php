@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
+use App\Members\Ownership;
 use App\Models\Member;
 use App\Moderation\Moderation;
 use Filament\Actions\Action;
@@ -51,6 +52,32 @@ class MembersTable
                 EditAction::make()
                     ->label(__('access.edit_roles'))
                     ->visible(fn (Member $record): bool => Gate::allows('update', $record)),
+                Action::make('handOverOwnership')
+                    ->label(__('members.ownership.hand_over'))
+                    ->icon(Heroicon::OutlinedKey)
+                    ->color('danger')
+                    ->visible(fn (Member $record): bool => auth()->user() instanceof Member
+                        && auth()->user()->isOwner()
+                        && app(Ownership::class)->canReceive($record))
+                    ->modalDescription(fn (Member $record): string => __('members.ownership.hand_over_description', ['member' => $record->display_name]))
+                    ->schema([
+                        TextInput::make('password')
+                            ->label(__('members.ownership.password'))
+                            ->password()
+                            ->revealable()
+                            ->required()
+                            ->currentPassword()
+                            ->autocomplete('current-password'),
+                    ])
+                    ->action(function (Member $record): void {
+                        /** @var Member $owner */
+                        $owner = auth()->user();
+                        app(Ownership::class)->handOver($owner, $record);
+
+                        Notification::make()->success()->title(__('members.ownership.handed_over', ['member' => $record->display_name]))->send();
+                    })
+                    // The former Owner may have no Admin Panel access left.
+                    ->successRedirectUrl(fn (): string => route('dashboard')),
                 Action::make('liftTimeout')
                     ->label(__('moderation.lift_timeout'))
                     ->icon(Heroicon::OutlinedSpeakerWave)

@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Members\AccountDeletion;
+use App\Models\DataExport;
+use App\Models\Member;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,9 +22,21 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        /** @var Member $member */
+        $member = $request->user();
+        $export = DataExport::query()->where('member_id', $member->id)->latest('id')->first();
+
         return Inertia::render('settings/Profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => true,
             'status' => $request->session()->get('status'),
+            // The Owner hands over ownership before they can delete their account.
+            'isOwner' => $member->isOwner(),
+            'dataExport' => $export === null ? null : [
+                'status' => $export->status,
+                'url' => $export->status === DataExport::READY ? $export->downloadUrl() : null,
+                'expires_at' => $export->expiresAt()?->toIso8601String(),
+            ],
+            'exportKeepDays' => DataExport::KEEP_DAYS,
         ]);
     }
 
@@ -46,13 +61,19 @@ class ProfileController extends Controller
     /**
      * Delete the user's profile.
      */
-    public function destroy(ProfileDeleteRequest $request): RedirectResponse
+    public function destroy(ProfileDeleteRequest $request, AccountDeletion $deletion): RedirectResponse
     {
-        $user = $request->user();
+        /** @var Member $member */
+        $member = $request->user();
+
+        if ($member->isOwner()) {
+            throw ValidationException::withMessages(['account' => __('members.deletion.owner_first')]);
+        }
 
         Auth::logout();
 
-        $user->delete();
+        // Keeping the Messages under the Deleted Member is the default.
+        $deletion->delete($member, keepMessages: ! $request->boolean('delete_messages'));
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
