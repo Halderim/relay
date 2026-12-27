@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Access\Authorisation;
+use App\Access\Permission;
 use App\Models\Member;
 use App\Settings\Setting;
 use App\Settings\Settings as InstanceSettings;
@@ -38,7 +40,7 @@ class Settings extends Page
     {
         $member = Auth::user();
 
-        return $member instanceof Member && $member->isOwner();
+        return $member instanceof Member && app(Authorisation::class)->can($member, Permission::AccessAdminPanel);
     }
 
     public static function getNavigationLabel(): string

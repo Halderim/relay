@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Access\Authorisation;
+use App\Access\Permission;
 use Database\Factories\MemberFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -10,8 +12,10 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -39,9 +43,10 @@ use Laravel\Passkeys\Passkeys;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Collection<int, Role> $roles
  */
 #[Fillable(['username', 'display_name', 'email', 'password'])]
-#[Hidden(['password', 'is_owner', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'is_owner', 'roles', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class Member extends Authenticatable implements FilamentUser, HasName, MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
@@ -64,12 +69,22 @@ class Member extends Authenticatable implements FilamentUser, HasName, MustVerif
     }
 
     /**
-     * The Admin Panel access check. Only the Owner for now; ticket 05 grants it
-     * through the "access Admin Panel" Permission on Roles.
+     * The Admin Panel access check: the Owner, and every Member whose Roles grant
+     * the access Admin Panel Permission.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->isOwner();
+        return app(Authorisation::class)->can($this, Permission::AccessAdminPanel);
+    }
+
+    /**
+     * The Member's assigned Roles. Everyone is held implicitly and never listed here.
+     *
+     * @return BelongsToMany<Role, $this>
+     */
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class);
     }
 
     public function getFilamentName(): string
