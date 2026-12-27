@@ -177,7 +177,7 @@ Restore into the same version of Chat that made the backup, then upgrade if you 
 
 ## Development
 
-In a checkout of the repository, `docker-compose.override.yml` is loaded automatically and builds the image from source, so `docker compose up --build` runs your working copy. Releases are published by pushing a `vX.Y.Z` tag. See `.github/workflows/release.yml`.
+In a checkout of the repository, `docker-compose.override.yml` is loaded automatically and builds the image from source, so `docker compose up --build` runs your working copy. The `Makefile` wraps the usual steps: `make up`, `make down`, `make restart` (down, then up, so code changes are built in), `make up-fresh`, `make ps` and `make logs`. Run `make` to list them. Releases are published by pushing a `vX.Y.Z` tag. See `.github/workflows/release.yml`.
 
 ## License
 
