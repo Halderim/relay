@@ -1,17 +1,34 @@
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+/** The Instance name (a Setting), kept current from the shared props. */
+let instanceName = '';
+
+// The language can change on any visit (a new profile choice, a new Instance
+// default), so <html lang> follows the page.
+router.on('navigate', (event) => {
+    const props = event.detail.page.props as { name?: string; locale?: string };
+    instanceName = props.name ?? instanceName;
+
+    if (props.locale) {
+        document.documentElement.lang = props.locale;
+    }
+});
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    title: (title) =>
+        title && instanceName
+            ? `${title} - ${instanceName}`
+            : title || instanceName,
     layout: (name) => {
         switch (true) {
             case name === 'Welcome':
+            case name.startsWith('setup/'):
+            case name.startsWith('join/'):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

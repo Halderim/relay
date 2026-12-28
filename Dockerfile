@@ -12,8 +12,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default \
     && ln -sf /dev/stdout /var/log/nginx/access.log \
     && ln -sf /dev/stderr /var/log/nginx/error.log \
-    && install-php-extensions bcmath intl opcache pcntl pdo_mysql redis zip \
+    && install-php-extensions bcmath gd intl opcache pcntl pdo_mysql redis zip \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
+# Upload and memory limits for Attachments; gd above makes their thumbnails.
+COPY docker/php.ini $PHP_INI_DIR/conf.d/chat.ini
 
 WORKDIR /var/www/html
 

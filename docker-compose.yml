@@ -1,8 +1,9 @@
 name: chat
 
+# Self-hosters run the published image. In a checkout of the repository,
+# docker-compose.override.yml is loaded automatically and builds it from source instead.
 x-app: &app
-    image: ${CHAT_IMAGE:-chat:local}
-    build: .
+    image: ${CHAT_IMAGE:-ghcr.io/OWNER/chat:latest}
     restart: unless-stopped
     volumes:
         - config:/config:ro
@@ -134,8 +135,109 @@ services:
             timeout: 5s
             retries: 5
 
+    # Optional HTTPS with automatic certificates: `docker compose --profile https up -d`.
+    # Caddy terminates TLS and forwards everything, WebSocket upgrades included, to nginx.
+    caddy:
+        image: caddy:2
+        profiles: ['https']
+        restart: unless-stopped
+        command:
+            [
+                'caddy',
+                'reverse-proxy',
+                '--from',
+                '${CHAT_DOMAIN:-localhost}',
+                '--to',
+                'nginx:80',
+            ]
+        ports:
+            - '${CADDY_HTTP_PORT:-80}:80'
+            - '${CADDY_HTTPS_PORT:-443}:443'
+            - '${CADDY_HTTPS_PORT:-443}:443/udp'
+        volumes:
+            - caddy-data:/data
+            - caddy-config:/config
+        depends_on:
+            nginx:
+                condition: service_healthy
+
+    # Backup: `docker compose run --rm backup` writes ./backups/<timestamp>/ with the
+    # database dump, the Attachment volume and the bootstrap .env.
+    backup:
+        image: mariadb:11.8
+        profiles: ['tools']
+        restart: 'no'
+        entrypoint:
+            - bash
+            - -euo
+            - pipefail
+            - -c
+            - |
+                name=$${1:-$$(date -u +%Y%m%d-%H%M%S)}
+                dir=/backups/$$name
+                mkdir -p "$$dir"
+                MYSQL_PWD=$$(cat /config/db_password) mariadb-dump --host=mariadb --user=chat \
+                    --single-transaction --routines --triggers chat | gzip > "$$dir/database.sql.gz"
+                tar --numeric-owner -czf "$$dir/attachments.tar.gz" -C /storage .
+                tar --numeric-owner -czf "$$dir/config.tar.gz" -C /config .env
+                echo "Backup written to $$name"
+            - backup
+        volumes:
+            - config:/config:ro
+            - storage:/storage:ro
+            - ${BACKUP_DIR:-./backups}:/backups
+        depends_on:
+            mariadb:
+                condition: service_healthy
+
+    # Restore: stop the app first (`docker compose stop app reverb queue scheduler nginx`),
+    # then `docker compose run --rm restore <timestamp>` and `docker compose up -d`.
+    restore:
+        image: mariadb:11.8
+        profiles: ['tools']
+        restart: 'no'
+        entrypoint:
+            - bash
+            - -euo
+            - pipefail
+            - -c
+            - |
+                name=$${1:?Usage: docker compose run --rm restore <backup name from ./backups>}
+                dir=/backups/$$name
+                for file in database.sql.gz attachments.tar.gz config.tar.gz; do
+                    test -f "$$dir/$$file" || { echo "Missing $$dir/$$file" >&2; exit 1; }
+                done
+                gunzip -c "$$dir/database.sql.gz" | MYSQL_PWD=$$(cat /config/db_password) mariadb --host=mariadb --user=chat chat
+                find /storage -mindepth 1 -delete
+                tar --numeric-owner -xzf "$$dir/attachments.tar.gz" -C /storage
+                # Keep this installation's database password; restore everything else (APP_KEY above all).
+                mkdir /tmp/config
+                tar -xzf "$$dir/config.tar.gz" -C /tmp/config
+                sed "s/^DB_PASSWORD=.*/DB_PASSWORD=$$(cat /config/db_password)/" /tmp/config/.env > /config/.env.tmp
+                chown 0:33 /config/.env.tmp
+                chmod 640 /config/.env.tmp
+                mv /config/.env.tmp /config/.env
+                # Sessions, cache and queued jobs in Redis belong to the replaced data.
+                exec 3<>/dev/tcp/redis/6379
+                printf 'FLUSHALL\r\n' >&3
+                read -r reply <&3
+                echo "Redis: $$reply"
+                echo "Restored $$name. Start the stack with: docker compose up -d"
+            - restore
+        volumes:
+            - config:/config
+            - storage:/storage
+            - ${BACKUP_DIR:-./backups}:/backups:ro
+        depends_on:
+            mariadb:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
 volumes:
     config:
     storage:
     mariadb:
     redis:
+    caddy-data:
+    caddy-config:

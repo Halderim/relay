@@ -1,5 +1,14 @@
 import type { Directive } from 'vue';
+import type { Translations } from '@/composables/useTranslations';
 import type { Auth } from '@/types/auth';
+import type { Sidebar } from '@/types/chat';
+
+export type Branding = {
+    /** A versioned URL of the uploaded logo, or null for the built-in mark. */
+    logoUrl: string | null;
+    /** A #rrggbb colour, or null for the built-in theme. */
+    accentColor: string | null;
+};
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -19,6 +28,16 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            translations: Translations;
+            /** The resolved language: the Member's own, else the Instance default (en or de). */
+            locale: string;
+            branding: Branding;
+            /** Null for guests. */
+            reverb: { key: string } | null;
+            /** Null for guests. */
+            presence: { idleAfterMinutes: number } | null;
+            /** Null for guests. */
+            sidebar: Sidebar | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

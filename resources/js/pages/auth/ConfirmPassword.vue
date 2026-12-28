@@ -11,27 +11,29 @@ import {
     store as confirmStore,
 } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
+import { useTranslations } from '@/composables/useTranslations';
 
 defineOptions({
     layout: {
-        title: 'Confirm password',
-        description:
-            'This is a secure area of the application. Please confirm your password before continuing.',
+        title: 'account.confirm_password.title',
+        description: 'account.confirm_password.description',
     },
 });
+
+const { t } = useTranslations();
 </script>
 
 <template>
-    <Head title="Confirm password" />
+    <Head :title="t('account.confirm_password.title')" />
 
     <PasskeyVerify
         :routes="{
             options: confirmOptions(),
             submit: confirmStore(),
         }"
-        label="Confirm with passkey"
-        loading-label="Confirming..."
-        separator="Or confirm with password"
+        :label="t('account.confirm_password.passkey')"
+        :loading-label="t('account.confirm_password.passkey_loading')"
+        :separator="t('account.confirm_password.separator')"
     />
 
     <Form
@@ -41,7 +43,7 @@ defineOptions({
     >
         <div class="space-y-6">
             <div class="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{{ t('account.password') }}</Label>
                 <PasswordInput
                     id="password"
                     name="password"
@@ -61,7 +63,7 @@ defineOptions({
                     data-test="confirm-password-button"
                 >
                     <Spinner v-if="processing" />
-                    Confirm password
+                    {{ t('account.confirm_password.submit') }}
                 </Button>
             </div>
         </div>

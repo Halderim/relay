@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ($appearance ?? 'system') == 'dark'])>
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
@@ -30,15 +30,26 @@
             }
         </style>
 
+        {{-- The Instance's accent colour (App\Settings\Branding), before the page paints. --}}
+        @if ($themeCss = app(\App\Settings\Branding::class)->themeCss())
+            <style>{!! $themeCss !!}</style>
+        @endif
+
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="apple-touch-icon" href="{{ app(\App\Settings\AppIcons::class)->appleTouchIconUrl() }}">
+
+        {{-- Installable to a home screen; there is no service worker and no offline mode. --}}
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="{{ app(\App\Settings\Branding::class)->accentColor() ?? \App\Http\Controllers\ManifestController::DEFAULT_THEME_COLOR }}">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="{{ app(\App\Settings\Settings::class)->string(\App\Settings\Setting::InstanceName) }}">
 
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ app(\App\Settings\Settings::class)->string(\App\Settings\Setting::InstanceName) }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

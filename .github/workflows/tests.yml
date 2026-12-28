@@ -55,16 +55,85 @@ jobs:
       - name: Build image
         run: docker compose build
 
-      - name: Start stack
-        run: docker compose up -d --wait --wait-timeout 300
+      - name: Start stack with the HTTPS profile
+        run: docker compose --profile https up -d --wait --wait-timeout 300
 
       - name: Check health endpoint through nginx
-        run: curl -fsS -H 'Accept: application/json' http://localhost:8080/up
+        run: |
+          curl -fsS -H 'Accept: application/json' http://localhost:8080/up
+
+      # CHAT_DOMAIN defaults to localhost, for which Caddy issues a certificate from its internal CA.
+      - name: Check HTTPS through Caddy
+        run: |
+          curl -fsSk -H 'Accept: application/json' https://localhost/up
+          curl -sSk -o /dev/null -w '%{redirect_url}\n' https://localhost/dashboard | grep '^https://'
+
+      - name: Back up, damage and restore
+        run: |
+          sql() { docker compose exec -T mariadb sh -c 'MYSQL_PWD=$(cat /config/db_password) mariadb -uchat chat -N' <<< "$1"; }
+          sql "CREATE TABLE smoke_marker (v VARCHAR(20)); INSERT INTO smoke_marker VALUES ('before')"
+          docker compose exec -T app sh -c 'echo before > storage/app/smoke-marker.txt'
+          docker compose run --rm backup smoke
+          sql "UPDATE smoke_marker SET v = 'after'"
+          docker compose exec -T app rm storage/app/smoke-marker.txt
+          docker compose stop app reverb queue scheduler nginx caddy
+          docker compose run --rm restore smoke
+          docker compose --profile https up -d --wait --wait-timeout 300
+          sql "SELECT v FROM smoke_marker" | grep -x before
+          docker compose exec -T app cat storage/app/smoke-marker.txt | grep -x before
+          curl -fsSk -H 'Accept: application/json' https://localhost/up
+
+      - name: Complete Setup over HTTP
+        run: |
+          set -eu
+          BASE="http://localhost:${HTTP_PORT:-8080}"
+          JAR="$(mktemp)"
+          PASSWORD="Smoke-$(date +%s)-Test!"
+
+          # A fresh Instance sends every page to Setup.
+          test "$(curl -sS -o /dev/null -w '%{redirect_url}' "$BASE/")" = "$BASE/setup"
+
+          # Fetch the Setup page for the session and XSRF cookies.
+          curl -fsS -c "$JAR" -b "$JAR" -o /dev/null "$BASE/setup"
+          XSRF="$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$JAR" | python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read().strip()))')"
+
+          # Completing Setup logs the Owner in and sends them to the Admin Panel.
+          RESULT="$(curl -sS -c "$JAR" -b "$JAR" -o /dev/null -w '%{http_code} %{redirect_url}' \
+            -H "X-XSRF-TOKEN: $XSRF" \
+            --data-urlencode 'instance_name=Smoke Test Instance' \
+            --data-urlencode 'email=owner@example.com' \
+            --data-urlencode 'username=owner' \
+            --data-urlencode 'display_name=Smoke Owner' \
+            --data-urlencode "password=$PASSWORD" \
+            --data-urlencode "password_confirmation=$PASSWORD" \
+            "$BASE/setup")"
+          echo "POST /setup: $RESULT"
+          test "$RESULT" = "302 $BASE/admin"
+
+          # Administrators must set up two-factor authentication first (the
+          # require_admin_two_factor Setting, on by default), so the Admin Panel
+          # sends the new Owner to their security settings, which show the instance.
+          ADMIN="$(curl -sS -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/admin")"
+          echo "GET /admin: $ADMIN"
+          test "$ADMIN" = "$BASE/settings/security"
+          curl -fsS -b "$JAR" "$BASE/settings/security" | grep -q "Smoke Test Instance"
+
+          # Setup is locked for good.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/setup")" = "404"
+
+          echo "SMOKE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Post a Message and receive it over a WebSocket through nginx
+        run: |
+          python3 -m venv /tmp/smoke-venv
+          /tmp/smoke-venv/bin/pip install --quiet 'websockets==15.0.1'
+          /tmp/smoke-venv/bin/python .github/scripts/smoke_live_message.py \
+            "http://localhost:${HTTP_PORT:-8080}" owner@example.com "$SMOKE_PASSWORD"
 
       - name: Show logs
         if: failure()
-        run: docker compose logs
+        run: docker compose --profile https logs
 
       - name: Stop stack
         if: always()
-        run: docker compose down -v
+        run: docker compose --profile https --profile tools down -v

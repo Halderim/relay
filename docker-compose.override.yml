@@ -1,0 +1,16 @@
+# Development and CI only: Compose loads this file automatically next to docker-compose.yml
+# when it sits in the same directory, so `docker compose up --build` builds the image from
+# this checkout. Self-hosters download docker-compose.yml alone and pull the published image.
+
+x-build: &build
+    image: ${CHAT_IMAGE:-chat:local}
+    build: .
+
+services:
+    init: *build
+    migrate: *build
+    app: *build
+    reverb: *build
+    queue: *build
+    scheduler: *build
+    nginx: *build

@@ -89,7 +89,7 @@ A named group of Channels in the sidebar.
 _Avoid_: Folder, section
 
 **Direct Conversation**:
-A private conversation outside any Channel, between two Members or a small group of at most ten.
+A private conversation outside any Channel, between two Members or a small group of at most ten. When everyone else has left, it stays as a read-only archive for the last participant until they leave too.
 _Avoid_: DM channel, private chat, group chat
 
 **Message**:
@@ -119,11 +119,11 @@ A permanent lock of a Member's account that also invalidates their Invites.
 _Avoid_: Kick, suspension
 
 **Timeout**:
-A temporary state in which a Member can read but cannot post or react.
+A temporary state in which a Member can read but cannot post, edit or react.
 _Avoid_: Mute, suspension
 
 **Block**:
-A Member's personal choice to stop another Member from starting Direct Conversations with them and to hide that Member's Messages.
+A Member's personal choice to stop another Member from starting Direct Conversations with them and to hide that Member's Messages, in conversations, search results and Mention notifications.
 _Avoid_: Ignore, mute
 
 **Moderation Log**:

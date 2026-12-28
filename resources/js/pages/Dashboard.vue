@@ -1,47 +1,31 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import PlaceholderPattern from '@/components/PlaceholderPattern.vue';
-import { dashboard } from '@/routes';
+import { Head, usePage } from '@inertiajs/vue3';
+import { MessagesSquare } from '@lucide/vue';
+import { computed } from 'vue';
+import { useTranslations } from '@/composables/useTranslations';
 
-defineOptions({
-    layout: {
-        breadcrumbs: [
-            {
-                title: 'Dashboard',
-                href: dashboard(),
-            },
-        ],
-    },
-});
+const page = usePage();
+const { t } = useTranslations();
+
+const canManageChannels = computed(
+    () => page.props.sidebar?.canManageChannels ?? false,
+);
 </script>
 
 <template>
-    <Head title="Dashboard" />
+    <Head :title="t('chat.channels')" />
 
     <div
-        class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4"
+        class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"
     >
-        <div class="grid auto-rows-min gap-4 md:grid-cols-3">
-            <div
-                class="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
-            >
-                <PlaceholderPattern />
-            </div>
-            <div
-                class="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
-            >
-                <PlaceholderPattern />
-            </div>
-            <div
-                class="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border"
-            >
-                <PlaceholderPattern />
-            </div>
-        </div>
-        <div
-            class="relative min-h-[100vh] flex-1 rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border"
-        >
-            <PlaceholderPattern />
-        </div>
+        <MessagesSquare class="size-10 text-muted-foreground" />
+        <h1 class="text-lg font-semibold">{{ t('chat.no_channels') }}</h1>
+        <p class="text-sm text-muted-foreground">
+            {{
+                canManageChannels
+                    ? t('chat.no_channels_owner')
+                    : t('chat.no_channels_member')
+            }}
+        </p>
     </div>
 </template>
