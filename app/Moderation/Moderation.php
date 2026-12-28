@@ -97,6 +97,7 @@ class Moderation
             ])->save();
 
             Invite::query()->createdBy($target)->whereNull('revoked_at')->get()->each(fn (Invite $invite) => $invite->revoke());
+            // Runs once the Ban is committed (Sessions::end).
             $this->sessions->end($target->id);
             $this->log($moderator, $target->id, ModerationAction::Ban, $reason);
         });

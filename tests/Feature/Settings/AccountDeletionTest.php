@@ -9,7 +9,9 @@ use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Reaction;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -119,4 +121,14 @@ test('the Owner can\'t delete their account before handing over ownership', func
 
     expect(Member::owner()?->id)->toBe($owner->id);
     $this->actingAs($owner)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('isOwner', true));
+});
+
+test('a pending password reset goes with the account, and expired tokens are cleared daily', function () {
+    Password::broker()->createToken($this->member);
+    Password::broker()->createToken($this->other);
+
+    deleteAccount($this->member)->assertRedirect();
+
+    expect(DB::table('password_reset_tokens')->pluck('email')->all())->toBe([$this->other->email])
+        ->and(collect(app(Schedule::class)->events())->contains(fn ($event) => str_contains((string) $event->command, 'auth:clear-resets')))->toBeTrue();
 });

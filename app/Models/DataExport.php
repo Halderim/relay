@@ -34,9 +34,6 @@ class DataExport extends Model
     public const URL_LIFETIME_MINUTES = 60;
 
     /**
-     * @return array<string, string>
-     */
-    /**
      * How long a finished export is kept and offered: the retention Setting.
      */
     public static function keepDays(): int
@@ -44,6 +41,9 @@ class DataExport extends Model
         return app(Settings::class)->int(Setting::DataExportRetentionDays);
     }
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return ['status' => DataExportStatus::class, 'completed_at' => 'datetime'];
@@ -51,12 +51,24 @@ class DataExport extends Model
 
     protected static function booted(): void
     {
+        // The export job may have saved a new file since this model was loaded. Read
+        // the path again under the row lock, which the job takes too (ExportMemberData).
+        static::deleting(function (DataExport $export): void {
+            $export->path = static::query()->whereKey($export->getKey())->lockForUpdate()->value('path');
+        });
+
+        // Erasure (ADR 0004): the file goes with the row, once it is really gone.
         static::deleted(function (DataExport $export): void {
             if ($export->path !== null) {
                 $path = $export->path;
                 DB::afterCommit(fn () => rescue(fn () => Storage::disk(self::DISK)->delete($path)));
             }
         });
+    }
+
+    public function delete(): ?bool
+    {
+        return DB::transaction(fn (): ?bool => parent::delete());
     }
 
     /**
