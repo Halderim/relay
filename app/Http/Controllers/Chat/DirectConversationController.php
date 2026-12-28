@@ -93,12 +93,16 @@ class DirectConversationController extends Controller
         $this->refuseUnavailable($newcomers);
         $this->refuseBlocked($member, $newcomers);
 
-        DB::transaction(function () use ($conversation, $added): void {
+        DB::transaction(function () use ($conversation, $added, $member): void {
             // Locked, so two participants adding at once can't pass ten together,
-            // and leaving (which takes the same lock) can't slip in between.
+            // and leaving or deleting an account (which take the same lock) can't
+            // slip in between.
             $locked = DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
             abort_if($locked === null, 404);
             $current = $conversation->participants()->pluck('members.id');
+
+            // They left, say in another tab, after the policy check: only participants add.
+            abort_unless($current->contains($member->id), 403);
 
             // Everyone else left after the policy check: an archive stays one.
             if ($current->count() < 2) {

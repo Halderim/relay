@@ -32,6 +32,10 @@ class AccountDeletion
 
         $directIds = DB::transaction(function () use ($member, $keepMessages): Collection {
             $directIds = $member->directConversations()->pluck('direct_conversations.id');
+            // The lock adding and leaving take, so nobody is added to a conversation
+            // this deletion turns into an archive or erases. In id order, so two
+            // deletions sharing conversations can't deadlock.
+            DirectConversation::query()->whereKey($directIds)->orderBy('id')->lockForUpdate()->pluck('id');
             $messages = Message::query()->where('member_id', $member->id);
 
             if ($keepMessages) {

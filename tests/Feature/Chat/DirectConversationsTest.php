@@ -10,12 +10,14 @@ use App\Events\MemberTyping;
 use App\Events\MessagePosted;
 use App\Events\ParticipantsChanged;
 use App\Events\ReactionAdded;
+use App\Members\AccountDeletion;
 use App\Models\Attachment;
 use App\Models\Channel;
 use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Role;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -522,6 +524,54 @@ describe('races', function () {
             ->assertNotFound();
 
         expect(DirectConversation::query()->count())->toBe(0);
+    });
+
+    test('if the Member adding leaves right after the policy check, adding is refused under the lock', function () {
+        $conversation = conversationOf($this->ada, $this->bob, $this->eve);
+        // Ada leaves in another tab between the policy check and the locked block.
+        Gate::after(function ($user, string $ability) use ($conversation): void {
+            if ($ability === 'addParticipants') {
+                $conversation->participants()->detach($this->ada->id);
+            }
+        });
+        $newcomer = Member::factory()->create();
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$newcomer->id]])
+            ->assertForbidden();
+
+        expect($conversation->participants()->pluck('members.id')->sort()->values()->all())->toBe([$this->bob->id, $this->eve->id]);
+    });
+
+    test('if the other participant deletes their account right after the policy check, adding can\'t revive the archive', function () {
+        $conversation = conversationOf($this->ada, $this->bob);
+        Gate::after(function ($user, string $ability): void {
+            if ($ability === 'addParticipants') {
+                app(AccountDeletion::class)->delete($this->bob);
+            }
+        });
+
+        $this->actingAs($this->ada)->post(route('direct.participants.store', $conversation), ['member_ids' => [$this->eve->id]])
+            ->assertSessionHasErrors(['member_ids' => __('chat.direct_archived_add')]);
+
+        expect($conversation->participants()->pluck('members.id')->all())->toBe([$this->ada->id]);
+    });
+
+    test('account deletion locks the Member\'s Direct Conversations in id order before leaving them', function () {
+        $second = conversationOf($this->bob, $this->eve);
+        $first = conversationOf($this->bob, $this->ada);
+        $locked = [];
+        // SQLite has no row locks, so the query builder is watched instead.
+        DirectConversation::addGlobalScope('watch-locks', function ($query) use (&$locked): void {
+            if ($query->getQuery()->lock === true) {
+                $locked[] = $query->getQuery()->orders;
+            }
+        });
+
+        app(AccountDeletion::class)->delete($this->bob);
+        Model::clearBootedModels();
+
+        expect($locked)->toBe([[['column' => 'id', 'direction' => 'asc']]])
+            ->and($first->id)->toBeGreaterThan($second->id);
     });
 });
 
