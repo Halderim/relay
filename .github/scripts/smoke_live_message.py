@@ -137,7 +137,9 @@ def expect_redirect(result, to: str | None = None) -> str:
     status, headers, _ = result
     location = headers.get("Location", "")
     assert status == 302, f"expected a redirect, got {status}"
-    assert to is None or location == BASE + to, f"expected a redirect to {to}, got {location}"
+    # Laravel writes a redirect to the home page "/" as the bare base URL.
+    expected = None if to is None else BASE + ("" if to == "/" else to)
+    assert expected is None or location == expected, f"expected a redirect to {to}, got {location}"
     return location
 
 
@@ -180,7 +182,7 @@ def receive(socket, wanted: str, timeout: float = 15, frame_only: bool = False) 
 
 # Log in.
 request("GET", "/login")
-expect_redirect(request("POST", "/login", form={"email": EMAIL, "password": PASSWORD}), "/dashboard")
+expect_redirect(request("POST", "/login", form={"email": EMAIL, "password": PASSWORD}), "/")
 
 # A Category and a Channel to talk in.
 expect_redirect(request("POST", "/categories", form={"name": "Smoke"}))
@@ -284,7 +286,7 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
             },
             as_=other,
         ),
-        "/dashboard",
+        "/",
     )
 
     subscribe(socket, socket_id, f"private-members.{owner_id}")
@@ -373,7 +375,7 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     request("GET", third_path, as_=third)
     form = {"email": "smoke-third@example.com", "username": "smoke_third", "display_name": "Third",
             "password": PASSWORD + "-3", "password_confirmation": PASSWORD + "-3"}
-    expect_redirect(request("POST", third_path, form=form, as_=third), "/dashboard")
+    expect_redirect(request("POST", third_path, form=form, as_=third), "/")
     expect_redirect(
         request("POST", f"/channels/{channel_id}/messages", form={"body": "farewell everyone"}, as_=third),
         f"/channels/{channel_id}",
@@ -444,7 +446,7 @@ with connect(f"{ws_base}/app/{key}?protocol=7&client=smoke&version=1.0&flash=fal
     assert status == 403, f"posting in Timeout returned {status}"
 
     expect_redirect(request("POST", f"/members/{other_id}/ban"))
-    location = expect_redirect(request("GET", "/dashboard", as_=other))
+    location = expect_redirect(request("GET", "/", as_=other))
     assert location.endswith("/login"), f"a Banned Member was sent to {location}"
     # The Ban ended the session in Redis: the request came in as a guest, so the
     # login page carries no "banned" error. Had the session survived, the

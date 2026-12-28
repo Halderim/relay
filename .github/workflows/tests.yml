@@ -66,7 +66,7 @@ jobs:
       - name: Check HTTPS through Caddy
         run: |
           curl -fsSk -H 'Accept: application/json' https://localhost/up
-          curl -sSk -o /dev/null -w '%{redirect_url}\n' https://localhost/dashboard | grep '^https://'
+          curl -sSk -o /dev/null -w '%{redirect_url}\n' https://localhost/ | grep '^https://'
 
       - name: Back up, damage and restore
         run: |
