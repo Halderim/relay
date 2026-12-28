@@ -13,3 +13,6 @@ Schedule::command('exports:prune')->daily()->withoutOverlapping();
 
 // Daily: rejected Join Requests are kept for the retention Setting, then erased (ADR 0004).
 Schedule::command('join-requests:prune')->daily()->withoutOverlapping();
+
+// Daily: expired password reset tokens hold an email for no purpose (ADR 0004).
+Schedule::command('auth:clear-resets')->daily()->withoutOverlapping();

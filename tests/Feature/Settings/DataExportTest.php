@@ -119,3 +119,45 @@ test('pruning and the profile page follow the retention Setting', function () {
         ->assertInertia(fn (Assert $page) => $page->where('exportKeepDays', 2));
     expect($old->exists)->toBeTrue();
 });
+
+test('an export whose row is deleted while its file is written leaves no file behind', function () {
+    Message::factory()->for(Channel::factory())->for($this->member, 'author')->create();
+    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Pending]);
+
+    // The account deletion commits while the job is reading the Messages.
+    Message::retrieved(function () use ($export): void {
+        DataExport::query()->whereKey($export->id)->delete();
+    });
+
+    (new ExportMemberData($export->id))->handle();
+
+    expect(Storage::disk(DataExport::DISK)->allFiles('exports'))->toBe([]);
+});
+
+test('deleting an export erases the file its job saved after the export was loaded', function () {
+    $export = DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Pending]);
+    $loaded = DataExport::query()->findOrFail($export->id);
+
+    Storage::disk(DataExport::DISK)->put('exports/late.json', '{}');
+    DataExport::query()->whereKey($export->id)->update(['status' => DataExportStatus::Ready, 'path' => 'exports/late.json']);
+
+    $loaded->delete();
+
+    Storage::disk(DataExport::DISK)->assertMissing('exports/late.json');
+});
+
+test('pruning erases old export files no export points at, and keeps the rest', function () {
+    $disk = Storage::disk(DataExport::DISK);
+    $disk->put('exports/9/orphan.json', '{}');
+    $disk->put('exports/9/recent-orphan.json', '{}');
+    $disk->put('exports/9/kept.json', '{}');
+    touch($disk->path('exports/9/orphan.json'), now()->subDays(8)->getTimestamp());
+    touch($disk->path('exports/9/kept.json'), now()->subDays(8)->getTimestamp());
+    DataExport::query()->forceCreate(['member_id' => $this->member->id, 'status' => DataExportStatus::Ready, 'path' => 'exports/9/kept.json', 'completed_at' => now()]);
+
+    $this->artisan('exports:prune')->assertSuccessful();
+
+    $disk->assertMissing('exports/9/orphan.json');
+    $disk->assertExists('exports/9/recent-orphan.json');
+    $disk->assertExists('exports/9/kept.json');
+});

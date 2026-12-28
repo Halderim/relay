@@ -12,6 +12,7 @@ use App\Models\Message;
 use App\Models\Reaction;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -76,8 +77,27 @@ class ExportMemberData implements ShouldQueue
         Storage::disk(DataExport::DISK)->put($path, $temp);
         fclose($temp);
 
-        $old = $export->path;
-        $export->forceFill(['status' => DataExportStatus::Ready, 'path' => $path, 'completed_at' => now()])->save();
+        // The export or the account may have been deleted while the file was written.
+        // Check again under the row lock, which deleting an export takes too
+        // (DataExport::booted), so the file is either recorded or erased here.
+        $old = DB::transaction(function () use ($path): string|false|null {
+            $export = DataExport::query()->lockForUpdate()->find($this->exportId);
+
+            if ($export === null) {
+                return false;
+            }
+
+            $old = $export->path;
+            $export->forceFill(['status' => DataExportStatus::Ready, 'path' => $path, 'completed_at' => now()])->save();
+
+            return $old;
+        });
+
+        if ($old === false) {
+            Storage::disk(DataExport::DISK)->delete($path);
+
+            return;
+        }
 
         if ($old !== null && $old !== $path) {
             Storage::disk(DataExport::DISK)->delete($old);

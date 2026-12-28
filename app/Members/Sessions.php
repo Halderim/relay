@@ -52,22 +52,29 @@ class Sessions
         return $ids;
     }
 
+    /**
+     * Ends every session of the Member. Inside a transaction this waits for the
+     * commit: under Redis a destroyed session can't be rolled back, so a Ban or
+     * account deletion that fails must not log the Member out.
+     */
     public function end(int $memberId): void
     {
-        if (config('session.driver') === 'database') {
-            DB::connection(config('session.connection'))
-                ->table((string) config('session.table', 'sessions'))
-                ->where('user_id', $memberId)
-                ->delete();
-        }
+        DB::afterCommit(function () use ($memberId): void {
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))
+                    ->table((string) config('session.table', 'sessions'))
+                    ->where('user_id', $memberId)
+                    ->delete();
+            }
 
-        $handler = $this->sessions->driver()->getHandler();
+            $handler = $this->sessions->driver()->getHandler();
 
-        foreach ($this->ids($memberId) as $sessionId) {
-            $handler->destroy($sessionId);
-        }
+            foreach ($this->ids($memberId) as $sessionId) {
+                $handler->destroy($sessionId);
+            }
 
-        $this->cache->store()->forget($this->key($memberId));
+            $this->cache->store()->forget($this->key($memberId));
+        });
     }
 
     private function key(int $memberId): string

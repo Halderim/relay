@@ -4,6 +4,7 @@ use App\Access\Permission;
 use App\Members\Sessions;
 use App\Models\Member;
 use App\Models\Role;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->member = Member::factory()->create(['email' => 'ada@example.com', 'password' => 'Correct-Horse-Battery-9']);
@@ -84,4 +85,26 @@ test('deleting the account ends its sessions too', function () {
 
     expect(sessionExists('phone'))->toBeFalse()
         ->and($this->sessions->ids($this->member->id))->toBe([]);
+});
+
+test('sessions end only once the transaction commits, and not at all if it rolls back', function () {
+    storedSession('phone');
+    $this->sessions->remember($this->member->id, 'phone');
+
+    rescue(fn () => DB::transaction(function (): void {
+        $this->sessions->end($this->member->id);
+
+        throw new RuntimeException('The Ban failed.');
+    }), report: false);
+
+    expect(sessionExists('phone'))->toBeTrue()
+        ->and($this->sessions->ids($this->member->id))->toBe(['phone']);
+
+    DB::transaction(function (): void {
+        $this->sessions->end($this->member->id);
+
+        expect(sessionExists('phone'))->toBeTrue();
+    });
+
+    expect(sessionExists('phone'))->toBeFalse();
 });

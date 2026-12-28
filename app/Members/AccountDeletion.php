@@ -11,11 +11,12 @@ use App\Models\Member;
 use App\Models\Message;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use LogicException;
 
 /**
  * Deleting an account (ADR 0004). The profile, email, avatar, Attachments,
- * exports and sessions are always erased. The Messages are either kept under
+ * exports, a pending password reset and sessions are always erased. The Messages are either kept under
  * the Deleted Member author (the default) or deleted. The Owner must hand over
  * ownership first.
  */
@@ -43,6 +44,10 @@ class AccountDeletion
 
             DataExport::query()->where('member_id', $member->id)->each(fn (DataExport $export) => $export->delete());
 
+            // The reset token is keyed by the email, which must not outlive the account.
+            Password::broker()->deleteToken($member);
+
+            // Runs once the deletion is committed (Sessions::end).
             $this->sessions->end($member->id);
 
             // The database keeps the remaining Messages under no author (the
