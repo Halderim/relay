@@ -147,7 +147,7 @@ test('the chat home shows the empty state while there are no Channels', function
         ->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('Dashboard')
+            ->component('Home')
             ->where('sidebar.categories', []));
 });
 
