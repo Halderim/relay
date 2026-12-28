@@ -19,8 +19,10 @@ export default defineConfig({
                   laravel({
                       input: ['resources/css/app.css', 'resources/js/app.ts'],
                       refresh: true,
+                      // Downloaded at build time and served from /build: no font CDN at runtime.
+                      // Inter, as in the Admin Panel (Filament ships it locally).
                       fonts: [
-                          bunny('Instrument Sans', {
+                          bunny('Inter', {
                               weights: [400, 500, 600],
                           }),
                       ],
