@@ -50,7 +50,7 @@ describe('a Member without the view Permission', function () {
     });
 
     test('does not see the Channel or its Category in the sidebar', function () {
-        $this->get(route('dashboard'))
+        $this->get(route('home'))
             ->assertInertia(fn (Assert $page) => $page->where('sidebar.categories', []));
     });
 
@@ -72,7 +72,7 @@ describe('a Member without the view Permission', function () {
     });
 
     test('lands on the empty chat home instead of the Channel', function () {
-        $this->get(route('dashboard'))
+        $this->get(route('home'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
     });
@@ -85,7 +85,7 @@ describe('a Member whose Role grants the view Permission', function () {
     });
 
     test('sees the Channel in the sidebar and lands on it', function () {
-        $this->get(route('dashboard'))->assertRedirect(route('channels.show', $this->channel));
+        $this->get(route('home'))->assertRedirect(route('channels.show', $this->channel));
 
         $this->get(route('channels.show', $this->channel))
             ->assertOk()

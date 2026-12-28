@@ -14,7 +14,7 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { home } from '@/routes';
 
 // On a phone the sidebar is a drawer: picking a Channel or page closes it.
 const { setOpenMobile } = useSidebar();
@@ -27,7 +27,7 @@ onUnmounted(router.on('navigate', () => setOpenMobile(false)));
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton size="lg" as-child>
-                        <Link :href="dashboard()">
+                        <Link :href="home()">
                             <AppLogo />
                         </Link>
                     </SidebarMenuButton>

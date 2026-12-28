@@ -13,7 +13,7 @@ import {
 import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import { notify } from '@/lib/notifications';
-import { dashboard } from '@/routes';
+import { home } from '@/routes';
 
 /**
  * Listens on the Member's own broadcast channel: new Messages elsewhere mark
@@ -184,7 +184,7 @@ if (page.props.reverb) {
             });
 
             if (lostKeys.includes(openKey() ?? '')) {
-                router.visit(dashboard(), { replace: true });
+                router.visit(home(), { replace: true });
 
                 return;
             }

@@ -172,7 +172,7 @@ describe('Channels', function () {
     test('can be deleted with their Messages', function () {
         $message = Message::factory()->for($this->channel)->create();
 
-        $this->delete(route('channels.destroy', $this->channel))->assertRedirect(route('dashboard'));
+        $this->delete(route('channels.destroy', $this->channel))->assertRedirect(route('home'));
 
         expect(Channel::query()->find($this->channel->id))->toBeNull()
             ->and(Message::query()->find($message->id))->toBeNull();
@@ -265,7 +265,7 @@ test('denying view to Everyone and allowing it for a Role makes a private Channe
         ->assertInertia(fn (Assert $page) => $page->where('sidebar.categories.0.channels.0.name', 'general'));
 
     $this->actingAs($outsider);
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('sidebar.categories', []));
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('sidebar.categories', []));
     $this->get(route('channels.show', $this->channel))->assertNotFound();
     $this->post(route('channels.messages.store', $this->channel), ['body' => 'hi'])->assertNotFound();
 

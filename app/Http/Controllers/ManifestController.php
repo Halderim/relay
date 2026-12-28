@@ -28,7 +28,7 @@ class ManifestController extends Controller
             'name' => $name,
             'short_name' => Str::limit($name, 12, ''),
             'lang' => $branding->defaultLocale(),
-            'start_url' => '/dashboard',
+            'start_url' => '/',
             'scope' => '/',
             'display' => 'standalone',
             'background_color' => '#ffffff',

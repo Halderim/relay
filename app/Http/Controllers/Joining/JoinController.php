@@ -77,6 +77,6 @@ class JoinController extends Controller
         Auth::login($member);
         $request->session()->regenerate();
 
-        return to_route('dashboard');
+        return to_route('home');
     }
 }

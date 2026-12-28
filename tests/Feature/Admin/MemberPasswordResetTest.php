@@ -28,7 +28,7 @@ test('the Owner can set a new password for a Member, which ends remembered login
 
     auth()->logout();
     $this->post(route('login.store'), ['email' => $member->email, 'password' => 'New-Correct-Horse-7'])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('home'));
 });
 
 test('a password reset ends the Member\'s open sessions', function () {

@@ -25,7 +25,7 @@ function sessionExists(string $id): bool
 }
 
 test('a logged-in Member\'s request lists its session', function () {
-    $this->actingAs($this->member)->get(route('dashboard'));
+    $this->actingAs($this->member)->get(route('home'));
 
     expect($this->sessions->ids($this->member->id))->toBe([session()->getId()]);
 });
