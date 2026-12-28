@@ -7,7 +7,7 @@ import { ensureEcho } from '@/lib/echo';
 
 /**
  * Joins the Instance-wide presence channel and tells the others when this
- * Member goes idle or comes back. Mounted once, in the sidebar.
+ * Member goes idle or comes back. Mounted once, in the app layout.
  */
 
 type PresenceMember = { id: number };

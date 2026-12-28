@@ -17,8 +17,6 @@ import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
 import DirectNav from '@/components/chat/DirectNav.vue';
-import MemberEvents from '@/components/chat/MemberEvents.vue';
-import PresenceTracker from '@/components/chat/PresenceTracker.vue';
 import { search } from '@/routes';
 import NotificationPrompt from '@/components/chat/NotificationPrompt.vue';
 
@@ -34,9 +32,6 @@ const canManageChannels = computed(
 </script>
 
 <template>
-    <MemberEvents />
-    <PresenceTracker />
-
     <SidebarGroup class="py-0">
         <SidebarMenu>
             <SidebarMenuItem>

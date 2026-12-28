@@ -20,7 +20,7 @@ import { home } from '@/routes';
  * Channels and Direct Conversations unread, Mentions and Direct Messages show
  * a browser notification, reading in another tab clears the marker here too,
  * being added to a Direct Conversation lists it in the sidebar, and losing view
- * of a conversation stops its live delivery at once. Mounted once, in the sidebar.
+ * of a conversation stops its live delivery at once. Mounted once, in the app layout.
  */
 const page = usePage();
 const { t } = useTranslations();
