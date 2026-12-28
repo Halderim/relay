@@ -3,6 +3,7 @@
 use App\Access\Permission;
 use App\Attachments\Attachments;
 use App\Attachments\AttachmentStorage;
+use App\Attachments\UploadLimits;
 use App\Events\MessageEdited;
 use App\Jobs\GenerateThumbnail;
 use App\Models\Attachment;
@@ -116,6 +117,19 @@ describe('uploading', function () {
 
         $this->get(route('channels.show', $this->channel))
             ->assertInertia(fn (Assert $page) => $page->where('attachmentRules.maxFiles', 2));
+    });
+
+    test('all files of one Message together stay within what the server accepts in one request', function () {
+        // A server taking 1 MB headroom plus 3 MB of files per request.
+        app()->instance(UploadLimits::class, new UploadLimits(fileBytes: 100 * 1024 * 1024, requestBytes: 4 * 1024 * 1024));
+
+        postFiles($this->channel, [UploadedFile::fake()->create('a.pdf', 2048), UploadedFile::fake()->create('b.pdf', 1025)])
+            ->assertSessionHasErrors(['files' => __('chat.attachments_too_large_total', ['size' => '3 MB'])]);
+        postFiles($this->channel, [UploadedFile::fake()->create('a.pdf', 2048), UploadedFile::fake()->create('b.pdf', 1024)])
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('channels.show', $this->channel))
+            ->assertInertia(fn (Assert $page) => $page->where('attachmentRules.maxTotal', 3 * 1024 * 1024));
     });
 
     test('attaching needs the Attach Files Permission in the Channel', function () {

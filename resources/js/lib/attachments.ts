@@ -44,6 +44,7 @@ export function acceptFiles(
 ): { files: File[]; errors: string[] } {
     const files = [...chosen];
     const errors: string[] = [];
+    let total = files.reduce((sum, file) => sum + file.size, 0);
 
     for (const file of added) {
         if (!rules.types.includes(extensionOf(file.name))) {
@@ -62,8 +63,15 @@ export function acceptFiles(
                 t('chat.attachment_too_many', { count: rules.maxFiles }),
             );
             break;
+        } else if (total + file.size > rules.maxTotal) {
+            errors.push(
+                t('chat.attachments_too_large_total', {
+                    size: formatSize(rules.maxTotal),
+                }),
+            );
         } else {
             files.push(file);
+            total += file.size;
         }
     }
 

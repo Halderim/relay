@@ -114,6 +114,8 @@ export type AttachmentRules = {
     /** Bytes per file. */
     maxSize: number;
     maxFiles: number;
+    /** Bytes for all files of one Message together: what the server accepts in one request. */
+    maxTotal: number;
     /** Allowed file extensions, lowercase. */
     types: string[];
 };

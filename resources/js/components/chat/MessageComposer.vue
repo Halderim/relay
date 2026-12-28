@@ -158,6 +158,17 @@ function send(): void {
             emit('cancelReply');
             emit('posted');
         },
+        // Over the server's request limit, nginx or PHP answer 413 before Laravel
+        // can validate anything. Say so here instead of showing the error page.
+        onHttpException: (response) => {
+            if (response.status !== 413) {
+                return;
+            }
+
+            fileErrors.value = [t('chat.attachments_request_too_large')];
+
+            return false;
+        },
     });
 }
 

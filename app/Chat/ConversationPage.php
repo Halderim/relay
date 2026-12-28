@@ -4,6 +4,7 @@ namespace App\Chat;
 
 use App\Access\Authorisation;
 use App\Access\Permission;
+use App\Attachments\UploadLimits;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Resources\MessageResource;
 use App\Models\Channel;
@@ -80,6 +81,8 @@ class ConversationPage
             'attachmentRules' => [
                 'maxSize' => $this->settings->int(Setting::AttachmentMaxSize) * 1024 * 1024,
                 'maxFiles' => $this->settings->int(Setting::AttachmentMaxFiles),
+                // All files of one Message together, in bytes.
+                'maxTotal' => app(UploadLimits::class)->filesBytes(),
                 'types' => $this->settings->attachmentTypes(),
             ],
             // Newest first. The client shows each page reversed, and older pages

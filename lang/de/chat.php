@@ -87,6 +87,8 @@ return [
     'attachment_too_large' => ':name ist größer als :size.',
     'attachment_type_not_allowed' => ':name hat keinen erlaubten Dateityp.',
     'attachment_too_many' => 'Höchstens :count Dateien pro Nachricht.',
+    'attachments_too_large_total' => 'Alle Dateien zusammen dürfen höchstens :size groß sein.',
+    'attachments_request_too_large' => 'Die Dateien sind zusammen zu groß zum Senden. Entferne einige und versuch es noch einmal.',
     'attachments_only' => 'Anhänge',
     'download' => ':name herunterladen',
     'typing_one' => ':name schreibt…',

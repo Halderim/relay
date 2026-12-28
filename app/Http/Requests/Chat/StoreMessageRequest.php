@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Chat;
 
+use App\Attachments\UploadLimits;
 use App\Chat\Conversation;
 use App\Settings\Setting;
 use App\Settings\Settings;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -35,8 +38,9 @@ class StoreMessageRequest extends FormRequest
         return [
             // A Message may be only Attachments.
             'body' => ['required_without:files', 'nullable', 'string', 'max:4000'],
-            // nginx and PHP cap the whole request at 256 MB (docker/php.ini).
-            'files' => ['array', 'max:'.$settings->int(Setting::AttachmentMaxFiles)],
+            // All files together stay within what the server accepts in one
+            // request (UploadLimits); the Admin Panel keeps the Settings below it.
+            'files' => ['array', 'max:'.$settings->int(Setting::AttachmentMaxFiles), $this->withinRequestLimit(...)],
             'files.*' => [
                 'file',
                 'max:'.($settings->int(Setting::AttachmentMaxSize) * 1024),
@@ -45,6 +49,20 @@ class StoreMessageRequest extends FormRequest
             // A Reply answers an earlier Message of the same Conversation.
             'reply_to_id' => ['nullable', 'integer', Rule::exists('messages', 'id')->where($conversation->foreignKeyColumn(), $conversation->reference()['id'])],
         ];
+    }
+
+    /**
+     * @param  Closure(string): mixed  $fail
+     */
+    private function withinRequestLimit(string $attribute, mixed $files, Closure $fail): void
+    {
+        $limit = app(UploadLimits::class)->filesBytes();
+        $total = collect(is_array($files) ? $files : [])
+            ->sum(fn (mixed $file): int => $file instanceof UploadedFile ? (int) $file->getSize() : 0);
+
+        if ($total > $limit) {
+            $fail(__('chat.attachments_too_large_total', ['size' => UploadLimits::megabytes($limit).' MB']));
+        }
     }
 
     /**

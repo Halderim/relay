@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Access\Authorisation;
 use App\Access\Permission;
 use App\Attachments\AttachmentStorage;
+use App\Attachments\UploadLimits;
 use App\Joining\JoinPolicy;
 use App\Mail\MailSettings;
 use App\Mail\SmtpTester;
@@ -216,13 +217,14 @@ class Settings extends Page
                     ->schema([
                         TextInput::make(Setting::AttachmentMaxSize->value)
                             ->label(__(Setting::AttachmentMaxSize->label()))
+                            ->helperText(__('admin.settings.attachment_max_size_help', ['max' => UploadLimits::megabytes(app(UploadLimits::class)->fileBytes())]))
                             ->integer()
                             ->suffix('MB')
                             ->rules(Setting::AttachmentMaxSize->rules())
                             ->required(),
                         TextInput::make(Setting::AttachmentMaxFiles->value)
                             ->label(__(Setting::AttachmentMaxFiles->label()))
-                            ->helperText(__('admin.settings.attachment_max_files_help'))
+                            ->helperText(__('admin.settings.attachment_max_files_help', ['total' => UploadLimits::megabytes(app(UploadLimits::class)->filesBytes())]))
                             ->integer()
                             ->rules(Setting::AttachmentMaxFiles->rules())
                             ->required(),
@@ -349,6 +351,36 @@ class Settings extends Page
         ]);
     }
 
+    /**
+     * The attachment Settings may only allow what the server accepts: beyond it a
+     * Message's upload fails before validation could explain why (UploadLimits).
+     *
+     * @param  array<string, mixed>  $state
+     */
+    private function refuseOverServerLimits(array $state): void
+    {
+        $limits = app(UploadLimits::class);
+        $size = (int) ($state[Setting::AttachmentMaxSize->value] ?? 0);
+        $count = (int) ($state[Setting::AttachmentMaxFiles->value] ?? 0);
+        $megabyte = 1024 * 1024;
+
+        if ($size * $megabyte > $limits->fileBytes()) {
+            throw ValidationException::withMessages([
+                'data.'.Setting::AttachmentMaxSize->value => __('admin.settings.attachment_max_size_over_server', ['max' => UploadLimits::megabytes($limits->fileBytes())]),
+            ]);
+        }
+
+        if ($size * $count * $megabyte > $limits->filesBytes()) {
+            throw ValidationException::withMessages([
+                'data.'.Setting::AttachmentMaxFiles->value => __('admin.settings.attachment_total_over_server', [
+                    'count' => $count,
+                    'size' => $size,
+                    'total' => UploadLimits::megabytes($limits->filesBytes()),
+                ]),
+            ]);
+        }
+    }
+
     public function save(InstanceSettings $settings, MailSettings $mail, AttachmentStorage $storage): void
     {
         /** @var array<string, mixed> $state */
@@ -371,6 +403,8 @@ class Settings extends Page
                 ->values()
                 ->all();
         }
+
+        $this->refuseOverServerLimits($state);
 
         $oldLogo = $settings->nullableString(Setting::Logo);
 

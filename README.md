@@ -69,7 +69,7 @@ Without the profile, the stack serves plain HTTP on `HTTP_PORT`. Point your prox
 - forward the `Host` header unchanged
 - set `X-Forwarded-Proto` (and `X-Forwarded-For`) so Chat generates `https://` links
 - allow the WebSocket upgrade (`Upgrade` and `Connection` headers) and keep idle connections open
-- accept request bodies at least as large as the Attachment size limit you set in the Admin Panel
+- accept request bodies of 256 MB, the stack's own limit for one Message's files (`docker/php.ini`). With less, large uploads fail with 413 before Chat can explain why
 
 Set `APP_URL` to the public `https://` address before the first start.
 
@@ -81,7 +81,8 @@ server {
     server_name chat.example.com;
     # ssl_certificate ...; ssl_certificate_key ...;
 
-    client_max_body_size 64m;
+    # The stack's own limit (docker/php.ini).
+    client_max_body_size 256m;
 
     location / {
         proxy_pass http://127.0.0.1:8080;
