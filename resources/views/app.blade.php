@@ -35,8 +35,12 @@
             <style>{!! $themeCss !!}</style>
         @endif
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        @if ($favicon = app(\App\Settings\AppIcons::class)->faviconUrl())
+            <link rel="icon" href="{{ $favicon }}" type="image/png">
+        @else
+            <link rel="icon" href="/favicon.ico" sizes="any">
+            <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        @endif
         <link rel="apple-touch-icon" href="{{ app(\App\Settings\AppIcons::class)->appleTouchIconUrl() }}">
 
         {{-- Installable to a home screen; there is no service worker and no offline mode. --}}
