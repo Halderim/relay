@@ -110,8 +110,13 @@ jobs:
           echo "POST /setup: $RESULT"
           test "$RESULT" = "302 $BASE/admin"
 
-          ADMIN="$(curl -fsS -b "$JAR" "$BASE/admin")"
-          echo "$ADMIN" | grep -q "Smoke Test Instance"
+          # Administrators must set up two-factor authentication first (the
+          # require_admin_two_factor Setting, on by default), so the Admin Panel
+          # sends the new Owner to their security settings, which show the instance.
+          ADMIN="$(curl -sS -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/admin")"
+          echo "GET /admin: $ADMIN"
+          test "$ADMIN" = "$BASE/settings/security"
+          curl -fsS -b "$JAR" "$BASE/settings/security" | grep -q "Smoke Test Instance"
 
           # Setup is locked for good.
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/setup")" = "404"
