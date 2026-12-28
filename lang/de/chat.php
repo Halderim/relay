@@ -122,12 +122,8 @@ return [
     'member_actions' => 'Aktionen für das Mitglied',
     'rate_limited' => 'Du schreibst zu schnell. Versuch es in :seconds Sekunden noch einmal.',
 
-    // Die App-Hülle: Navigation im Header und das Mitgliedsmenü.
+    // Das Mitgliedsmenü.
     'nav' => [
-        'menu' => 'Navigationsmenü',
-        'home' => 'Chat',
-        'repository' => 'Repository',
-        'documentation' => 'Dokumentation',
         'settings' => 'Einstellungen',
         'log_out' => 'Abmelden',
     ],
