@@ -6,6 +6,7 @@ use App\Http\Middleware\LogOutBannedMembers;
 use App\Http\Middleware\RedirectToSetup;
 use App\Http\Middleware\RequireTwoFactorForAdministrators;
 use App\Http\Middleware\SetLocale;
+use App\Settings\AppIcons;
 use App\Settings\Branding;
 use App\Settings\Setting;
 use App\Settings\Settings;
@@ -43,6 +44,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->brandLogo(fn (Branding $branding): ?string => $branding->logoUrl())
             ->brandLogoHeight('2rem')
+            ->favicon(fn (AppIcons $icons): string => $icons->faviconUrl() ?? '/favicon.svg')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

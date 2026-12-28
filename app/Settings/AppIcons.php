@@ -6,7 +6,7 @@ use GdImage;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * The home screen icons of the installed app. Without a logo they are the
+ * The favicon and the home screen icons of the installed app. Without a logo they are the
  * built-in ones in public/icons; with one, square PNGs are made from it once
  * per size and kept beside it, so a new logo gets new icons.
  */
@@ -37,6 +37,15 @@ class AppIcons
         return collect([192, 512])
             ->map(fn (int $size): array => ['src' => $this->url($size), 'sizes' => "{$size}x{$size}", 'type' => 'image/png', 'purpose' => 'any maskable'])
             ->all();
+    }
+
+    /**
+     * The favicon made from the logo; null without one, when the built-in
+     * favicon in public/ applies.
+     */
+    public function faviconUrl(): ?string
+    {
+        return $this->branding->logoPath() === null ? null : $this->url(192);
     }
 
     public function appleTouchIconUrl(): string
