@@ -5,6 +5,8 @@ use App\Models\Member;
 use Illuminate\Support\Carbon;
 
 test('a Member who posts too fast is refused until the burst limit has passed', function () {
+    // Frozen, so a slow machine can't turn "5 seconds" into "4".
+    $this->freezeTime();
     $channel = Channel::factory()->create();
     $this->actingAs(Member::factory()->create());
 
