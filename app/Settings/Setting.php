@@ -64,7 +64,6 @@ enum Setting: string
             self::AttachmentMaxSize => 10,
             // Files per Message.
             self::AttachmentMaxFiles => 10,
-            // File extensions, lowercase.
             // Without input for this long, a Member shows as idle.
             self::IdleAfterMinutes => 5,
             // Admin Panel accounts can change everything, so they get the extra lock unless switched off.
@@ -80,6 +79,7 @@ enum Setting: string
             self::ReactionMaxEmoji => 20,
             // A finished data export is offered this long, then erased (ADR 0004).
             self::DataExportRetentionDays => 7,
+            // File extensions, lowercase.
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
     }
