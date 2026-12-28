@@ -60,6 +60,8 @@ class Sessions
     public function end(int $memberId): void
     {
         DB::afterCommit(function () use ($memberId): void {
+            // The database driver can also find sessions the list doesn't hold:
+            // ones from before the list existed, or whose id dropped off it.
             if (config('session.driver') === 'database') {
                 DB::connection(config('session.connection'))
                     ->table((string) config('session.table', 'sessions'))

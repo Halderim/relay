@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Members\Tables;
 
 use App\Members\Ownership;
+use App\Members\Sessions;
 use App\Models\Member;
 use App\Moderation\Moderation;
 use Filament\Actions\Action;
@@ -138,6 +139,8 @@ class MembersTable
                             // Ends "remember me" logins on the Member's other devices.
                             'remember_token' => Str::random(60),
                         ])->save();
+                        // A reset often follows a compromised account: its open sessions end too.
+                        app(Sessions::class)->end($record->id);
 
                         Notification::make()->success()->title(__('admin.members.password_reset', ['member' => $record->display_name]))->send();
                     }),

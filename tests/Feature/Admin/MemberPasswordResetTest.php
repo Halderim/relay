@@ -3,6 +3,7 @@
 use App\Access\Permission;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Mail\MailSettings;
+use App\Members\Sessions;
 use App\Models\Member;
 use App\Models\Role;
 use Filament\Actions\Testing\TestAction;
@@ -28,6 +29,24 @@ test('the Owner can set a new password for a Member, which ends remembered login
     auth()->logout();
     $this->post(route('login.store'), ['email' => $member->email, 'password' => 'New-Correct-Horse-7'])
         ->assertRedirect(route('dashboard'));
+});
+
+test('a password reset ends the Member\'s open sessions', function () {
+    $member = Member::factory()->create();
+    $handler = app('session')->driver()->getHandler();
+    $handler->write('phone', serialize(['_token' => 'x']));
+    app(Sessions::class)->remember($member->id, 'phone');
+    $this->actingAs(owner());
+
+    Livewire::test(ListMembers::class)
+        ->callAction(TestAction::make('resetPassword')->table($member), [
+            'password' => 'New-Correct-Horse-7',
+            'password_confirmation' => 'New-Correct-Horse-7',
+        ])
+        ->assertHasNoFormErrors();
+
+    expect($handler->read('phone'))->toBe('')
+        ->and(app(Sessions::class)->ids($member->id))->toBe([]);
 });
 
 test('works without any SMTP configuration', function () {

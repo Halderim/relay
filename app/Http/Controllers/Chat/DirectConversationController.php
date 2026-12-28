@@ -4,16 +4,13 @@ namespace App\Http\Controllers\Chat;
 
 use App\Access\AccessChanges;
 use App\Chat\ConversationPage;
-use App\Chat\LiveUpdates;
-use App\Events\DirectConversationJoined;
-use App\Events\ParticipantsChanged;
+use App\Chat\DirectConversationMembership;
 use App\Http\Controllers\Controller;
 use App\Models\DirectConversation;
 use App\Models\Member;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +19,8 @@ use Inertia\Response;
 
 class DirectConversationController extends Controller
 {
+    public function __construct(private readonly DirectConversationMembership $membership) {}
+
     public function show(Request $request, DirectConversation $conversation, ConversationPage $page): Response
     {
         Gate::authorize('view', $conversation);
@@ -61,16 +60,7 @@ class DirectConversationController extends Controller
             return to_route('direct.show', $existing);
         }
 
-        $conversation = DB::transaction(function () use ($starter, $others): DirectConversation {
-            $conversation = DirectConversation::query()->forceCreate(['last_message_at' => now()]);
-            $conversation->participants()->attach(
-                $others->push($starter)->mapWithKeys(fn (Member $member): array => [$member->id => ['joined_at' => now()]])->all(),
-            );
-
-            return $conversation;
-        });
-
-        LiveUpdates::send(new DirectConversationJoined($others->reject(fn (Member $m): bool => $m->id === $starter->id)->pluck('id')->all(), $conversation->id));
+        $conversation = $this->membership->start($starter, $others);
 
         return to_route('direct.show', $conversation);
     }
@@ -93,35 +83,7 @@ class DirectConversationController extends Controller
         $this->refuseUnavailable($newcomers);
         $this->refuseBlocked($member, $newcomers);
 
-        DB::transaction(function () use ($conversation, $added, $member): void {
-            // Locked, so two participants adding at once can't pass ten together,
-            // and leaving or deleting an account (which take the same lock) can't
-            // slip in between.
-            $locked = DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
-            abort_if($locked === null, 404);
-            $current = $conversation->participants()->pluck('members.id');
-
-            // They left, say in another tab, after the policy check: only participants add.
-            abort_unless($current->contains($member->id), 403);
-
-            // Everyone else left after the policy check: an archive stays one.
-            if ($current->count() < 2) {
-                throw ValidationException::withMessages(['member_ids' => __('chat.direct_archived_add')]);
-            }
-            $new = $added->reject(fn (Member $m): bool => $current->contains($m->id));
-
-            if ($current->count() + $new->count() > DirectConversation::MAX_PARTICIPANTS) {
-                throw ValidationException::withMessages([
-                    'member_ids' => __('chat.direct_too_many', ['max' => DirectConversation::MAX_PARTICIPANTS]),
-                ]);
-            }
-
-            $conversation->participants()->attach($new->mapWithKeys(fn (Member $m): array => [$m->id => ['joined_at' => now()]])->all());
-        });
-
-        $current = $conversation->participants()->pluck('members.id');
-        LiveUpdates::send(new DirectConversationJoined($added->pluck('id')->intersect($current)->values()->all(), $conversation->id));
-        LiveUpdates::send(new ParticipantsChanged($conversation));
+        $this->membership->add($conversation, $member, $added);
 
         return to_route('direct.show', $conversation);
     }
@@ -137,27 +99,10 @@ class DirectConversationController extends Controller
         /** @var Member $member */
         $member = $request->user();
 
-        // The same lock as adding, so nobody is added to a conversation that just emptied.
-        $erased = DB::transaction(function () use ($conversation, $member): bool {
-            DirectConversation::query()->whereKey($conversation->id)->lockForUpdate()->first();
-            $conversation->participants()->detach($member->id);
-            DB::table('read_markers')->where('member_id', $member->id)->where('direct_conversation_id', $conversation->id)->delete();
-
-            if ($conversation->participants()->exists()) {
-                return false;
-            }
-
-            $conversation->delete();
-
-            return true;
-        });
+        $this->membership->leave($conversation, $member);
 
         // The leaver's other tabs stop receiving it at once.
         $access->notifyLost($member->id, [$conversation->reference()]);
-
-        if (! $erased) {
-            LiveUpdates::send(new ParticipantsChanged($conversation));
-        }
 
         return to_route('dashboard');
     }
