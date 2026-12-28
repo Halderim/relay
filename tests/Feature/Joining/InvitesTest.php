@@ -28,7 +28,7 @@ describe('creating Invites', function () {
         $member = inviter();
         $this->actingAs($member);
 
-        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('sidebar.canCreateInvites', true));
+        $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('sidebar.canCreateInvites', true));
         $this->post(route('invites.store'), ['expires_in' => null, 'max_uses' => null])->assertSessionHasNoErrors();
 
         $invite = Invite::query()->sole();

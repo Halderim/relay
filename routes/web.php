@@ -25,10 +25,12 @@ Route::middleware(EnsureSetupIsPending::class)->group(function () {
     Route::post('setup', [SetupController::class, 'store'])->middleware('throttle:6,1')->name('setup.store');
 });
 
-Route::inertia('/', 'Welcome')->name('home');
 Route::get('branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
 Route::get('branding/icon-{size}.png', [ManifestController::class, 'icon'])->whereNumber('size')->name('branding.icon');
 Route::get('manifest.webmanifest', [ManifestController::class, 'manifest'])->name('manifest');
+
+// The chat moved from /dashboard to /: old links and installed apps keep working.
+Route::redirect('dashboard', '/');
 
 Route::middleware('guest')->group(function () {
     Route::get('join', [JoinController::class, 'show'])->name('join');
@@ -38,7 +40,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', [ChannelController::class, 'home'])->name('dashboard');
+    Route::get('/', [ChannelController::class, 'home'])->name('home');
 
     Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
     Route::patch('categories/{category}', [CategoryController::class, 'update'])->name('categories.update');

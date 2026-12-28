@@ -40,7 +40,7 @@ class ChannelController extends Controller
             return to_route('channels.show', $channel);
         }
 
-        return Inertia::render('Dashboard');
+        return Inertia::render('Home');
     }
 
     public function show(Request $request, Channel $channel, ConversationPage $page): Response
@@ -142,6 +142,6 @@ class ChannelController extends Controller
 
         $channel->delete();
 
-        return to_route('dashboard');
+        return to_route('home');
     }
 }

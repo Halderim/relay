@@ -104,7 +104,7 @@ class DirectConversationController extends Controller
         // The leaver's other tabs stop receiving it at once.
         $access->notifyLost($member->id, [$conversation->reference()]);
 
-        return to_route('dashboard');
+        return to_route('home');
     }
 
     /**

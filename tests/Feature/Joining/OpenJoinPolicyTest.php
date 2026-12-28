@@ -35,7 +35,7 @@ test('the Instance cannot be used before the email is verified', function () {
     Notification::fake();
     $this->post(route('join.store'), registration());
 
-    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    $this->get(route('home'))->assertRedirect(route('verification.notice'));
 
     $member = Member::query()->where('email', 'ada@example.com')->sole();
     $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
@@ -45,13 +45,13 @@ test('the Instance cannot be used before the email is verified', function () {
     $this->get($url);
 
     expect($member->fresh()->hasVerifiedEmail())->toBeTrue();
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('home'))->assertOk();
 });
 
 test('invited Members skip verification under Open too', function () {
     $invite = Invite::factory()->create();
 
-    $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('dashboard'));
+    $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('home'));
 
     expect(Member::query()->where('email', 'ada@example.com')->sole()->hasVerifiedEmail())->toBeTrue();
 });

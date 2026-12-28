@@ -49,5 +49,5 @@ test('under Invite-only, the join page explains that an Invite is needed and tak
 });
 
 test('signed-in Members are sent away from the join pages', function () {
-    $this->actingAs(owner())->get(route('join'))->assertRedirect(route('dashboard'));
+    $this->actingAs(owner())->get(route('join'))->assertRedirect(route('home'));
 });

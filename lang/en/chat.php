@@ -122,12 +122,8 @@ return [
     'member_actions' => 'Member actions',
     'rate_limited' => 'You are posting too fast. Try again in :seconds seconds.',
 
-    // The app shell: header navigation and the Member menu.
+    // The Member menu.
     'nav' => [
-        'menu' => 'Navigation menu',
-        'dashboard' => 'Dashboard',
-        'repository' => 'Repository',
-        'documentation' => 'Documentation',
         'settings' => 'Settings',
         'log_out' => 'Log out',
     ],

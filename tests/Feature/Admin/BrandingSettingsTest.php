@@ -17,7 +17,7 @@ beforeEach(function () {
 test('without branding the built-in look is used', function () {
     Livewire::test(Settings::class)->assertFormSet(['logo' => null, 'accent_color' => null, 'default_language' => 'en']);
 
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
         ->where('branding', ['logoUrl' => null, 'accentColor' => null]));
 });
 
@@ -29,7 +29,7 @@ test('the accent colour reaches the chat client, its theme and the Admin Panel',
 
     expect(app(InstanceSettings::class)->get(Setting::AccentColor))->toBe('#0E7490');
 
-    $this->get(route('dashboard'))
+    $this->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page->where('branding.accentColor', '#0e7490'))
         ->assertSee('--primary: #0e7490; --primary-foreground: #ffffff;', escape: false);
     // Filament turns it into its primary palette.

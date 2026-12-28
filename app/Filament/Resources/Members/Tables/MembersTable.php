@@ -78,7 +78,7 @@ class MembersTable
                         Notification::make()->success()->title(__('members.ownership.handed_over', ['member' => $record->display_name]))->send();
                     })
                     // The former Owner may have no Admin Panel access left.
-                    ->successRedirectUrl(fn (): string => route('dashboard')),
+                    ->successRedirectUrl(fn (): string => route('home')),
                 Action::make('liftTimeout')
                     ->label(__('moderation.lift_timeout'))
                     ->icon(Heroicon::OutlinedSpeakerWave)

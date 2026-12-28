@@ -19,7 +19,7 @@ test('members can authenticate using the login screen', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('home', absolute: false));
 });
 
 test('members with two factor enabled are redirected to two factor challenge', function () {

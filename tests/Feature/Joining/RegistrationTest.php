@@ -24,7 +24,7 @@ describe('through an Invite', function () {
         $invite = Invite::factory()->create(['max_uses' => 3]);
 
         $this->post(route('invites.register', $invite->code), registration(['username' => 'Ada_L']))
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('home'));
 
         $member = Member::query()->where('email', 'ada@example.com')->sole();
         expect($member->username)->toBe('ada_l')
@@ -35,14 +35,14 @@ describe('through an Invite', function () {
             ->and($invite->fresh()->uses)->toBe(1);
 
         $this->assertAuthenticatedAs($member);
-        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('home'))->assertOk();
     });
 
     test('works under Approval too, without a Join Request', function () {
         app(Settings::class)->set(Setting::JoinPolicy, 'approval');
         $invite = Invite::factory()->create();
 
-        $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('dashboard'));
+        $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('home'));
 
         $this->assertDatabaseHas('members', ['email' => 'ada@example.com']);
         $this->assertDatabaseCount('join_requests', 0);
@@ -186,7 +186,7 @@ describe('under Approval', function () {
         JoinRequest::query()->sole()->reject();
         $invite = Invite::factory()->create();
 
-        $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('dashboard'));
+        $this->post(route('invites.register', $invite->code), registration())->assertRedirect(route('home'));
 
         expect(Member::query()->where('email', 'ada@example.com')->exists())->toBeTrue();
     });
@@ -209,10 +209,10 @@ describe('under Approval', function () {
         JoinRequest::query()->sole()->approve();
 
         $this->post(route('login.store'), ['email' => 'ada@example.com', 'password' => 'Correct-Horse-Battery-9'])
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('home'));
 
         $this->assertAuthenticated();
-        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('home'))->assertOk();
     });
 });
 

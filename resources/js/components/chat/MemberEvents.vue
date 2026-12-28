@@ -13,14 +13,14 @@ import {
 import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
 import { notify } from '@/lib/notifications';
-import { dashboard } from '@/routes';
+import { home } from '@/routes';
 
 /**
  * Listens on the Member's own broadcast channel: new Messages elsewhere mark
  * Channels and Direct Conversations unread, Mentions and Direct Messages show
  * a browser notification, reading in another tab clears the marker here too,
  * being added to a Direct Conversation lists it in the sidebar, and losing view
- * of a conversation stops its live delivery at once. Mounted once, in the sidebar.
+ * of a conversation stops its live delivery at once. Mounted once, in the app layout.
  */
 const page = usePage();
 const { t } = useTranslations();
@@ -184,7 +184,7 @@ if (page.props.reverb) {
             });
 
             if (lostKeys.includes(openKey() ?? '')) {
-                router.visit(dashboard(), { replace: true });
+                router.visit(home(), { replace: true });
 
                 return;
             }

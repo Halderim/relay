@@ -16,7 +16,7 @@ test('the Settings page shows the current Instance name', function () {
 
 test('the Owner can rename the Instance and the change shows on the next request', function () {
     // Reading the name first puts the Settings in the cache.
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('name', 'Chat'));
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('name', 'Chat'));
 
     Livewire::test(Settings::class)
         ->fillForm(['instance_name' => 'Book Club'])
@@ -24,7 +24,7 @@ test('the Owner can rename the Instance and the change shows on the next request
         ->assertHasNoFormErrors()
         ->assertNotified();
 
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('name', 'Book Club'));
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('name', 'Book Club'));
     $this->get('/admin')->assertSee('Book Club');
 });
 
@@ -34,7 +34,7 @@ test('the Instance name is validated', function (string $name) {
         ->call('save')
         ->assertHasFormErrors(['instance_name']);
 
-    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->where('name', 'Chat'));
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page->where('name', 'Chat'));
 })->with([
     'empty' => '',
     'too long' => str_repeat('a', 101),

@@ -187,7 +187,7 @@ describe('adding and leaving', function () {
         Event::fake([ParticipantsChanged::class]);
         $conversation = conversationOf($this->ada, $this->bob, $this->eve);
 
-        $this->actingAs($this->eve)->delete(route('direct.leave', $conversation))->assertRedirect(route('dashboard'));
+        $this->actingAs($this->eve)->delete(route('direct.leave', $conversation))->assertRedirect(route('home'));
 
         $this->get(route('direct.show', $conversation))->assertNotFound();
         expect($conversation->participants()->count())->toBe(2);
@@ -461,7 +461,7 @@ describe('archive', function () {
         $this->actingAs($this->bob)->delete(route('direct.leave', $conversation));
 
         $this->actingAs($this->ada)->delete(route('direct.messages.destroy', [$conversation, $message]))->assertSuccessful();
-        $this->delete(route('direct.leave', $conversation))->assertRedirect(route('dashboard'));
+        $this->delete(route('direct.leave', $conversation))->assertRedirect(route('home'));
 
         expect(DirectConversation::query()->count())->toBe(0);
     });
