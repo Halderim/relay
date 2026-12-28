@@ -42,7 +42,7 @@ test('email can be verified', function () {
     Event::assertDispatched(Verified::class);
 
     expect($member->fresh()->hasVerifiedEmail())->toBeTrue();
-    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+    $response->assertRedirect(route('home', absolute: false).'?verified=1');
 });
 
 test('email is not verified with invalid hash', function () {
@@ -79,7 +79,7 @@ test('email is not verified with invalid member id', function () {
     expect($member->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
-test('verified member is redirected to dashboard from verification prompt', function () {
+test('verified member is redirected to the chat from verification prompt', function () {
     $member = Member::factory()->create();
 
     Event::fake();
@@ -87,7 +87,7 @@ test('verified member is redirected to dashboard from verification prompt', func
     $response = $this->actingAs($member)->get(route('verification.notice'));
 
     Event::assertNotDispatched(Verified::class);
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('home', absolute: false));
 });
 
 test('already verified member visiting verification link is redirected without firing event again', function () {
@@ -102,7 +102,7 @@ test('already verified member visiting verification link is redirected without f
     );
 
     $this->actingAs($member)->get($verificationUrl)
-        ->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+        ->assertRedirect(route('home', absolute: false).'?verified=1');
 
     Event::assertNotDispatched(Verified::class);
     expect($member->fresh()->hasVerifiedEmail())->toBeTrue();

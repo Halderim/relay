@@ -21,7 +21,7 @@ test('the Owner hands ownership to another Member with their password', function
     Livewire::test(ListMembers::class)
         ->callAction(TestAction::make('handOverOwnership')->table($this->successor), ['password' => 'Correct-Horse-7'])
         ->assertHasNoFormErrors()
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('home'));
 
     expect(Member::owner()?->id)->toBe($this->successor->id)
         ->and($this->owner->fresh()->isOwner())->toBeFalse()

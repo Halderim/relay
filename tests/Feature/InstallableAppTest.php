@@ -24,7 +24,7 @@ test('the manifest makes the app installable with the Instance name and built-in
     expect($manifest)->toMatchArray([
         'name' => 'Book Club and Friends',
         'short_name' => 'Book Club an',
-        'start_url' => '/dashboard',
+        'start_url' => '/',
         'display' => 'standalone',
         'theme_color' => '#171717',
         'lang' => 'en',
@@ -54,7 +54,7 @@ test('with a logo and an accent colour, the manifest uses them', function () {
         expect("{$width}x{$height}")->toBe($icon['sizes']);
     }
 
-    $this->actingAs(owner())->get(route('dashboard'))->assertSee('href="'.app(AppIcons::class)->appleTouchIconUrl().'"', escape: false);
+    $this->actingAs(owner())->get(route('home'))->assertSee('href="'.app(AppIcons::class)->appleTouchIconUrl().'"', escape: false);
 });
 
 test('a new logo drops the icons made from the old one', function () {
@@ -79,7 +79,7 @@ test('icons need a logo and a known size', function () {
 });
 
 test('every page links the manifest and fits a phone screen', function () {
-    $this->actingAs(owner())->get(route('dashboard'))
+    $this->actingAs(owner())->get(route('home'))
         ->assertSee('<link rel="manifest" href="/manifest.webmanifest">', escape: false)
         ->assertSee('<meta name="theme-color" content="#171717">', escape: false)
         ->assertSee('viewport-fit=cover', escape: false);

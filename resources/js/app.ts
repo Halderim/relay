@@ -26,7 +26,6 @@ void createInertiaApp({
             : title || instanceName,
     layout: (name) => {
         switch (true) {
-            case name === 'Welcome':
             case name.startsWith('setup/'):
             case name.startsWith('join/'):
                 return null;

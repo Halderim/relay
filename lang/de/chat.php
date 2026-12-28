@@ -125,7 +125,7 @@ return [
     // Die App-Hülle: Navigation im Header und das Mitgliedsmenü.
     'nav' => [
         'menu' => 'Navigationsmenü',
-        'dashboard' => 'Dashboard',
+        'home' => 'Chat',
         'repository' => 'Repository',
         'documentation' => 'Dokumentation',
         'settings' => 'Einstellungen',

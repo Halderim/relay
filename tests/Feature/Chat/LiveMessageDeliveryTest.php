@@ -106,7 +106,7 @@ test('logged-in Members get the Reverb app key at runtime and guests do not', fu
     useReverb();
 
     $this->actingAs(Member::factory()->create())
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page->where('reverb', ['key' => 'test-key']));
 
     auth()->logout();

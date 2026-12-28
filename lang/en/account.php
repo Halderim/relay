@@ -181,16 +181,4 @@ return [
         'separator' => 'Or continue with email',
     ],
 
-    'welcome' => [
-        'title' => 'Welcome',
-        'dashboard' => 'Dashboard',
-        'log_in' => 'Log in',
-        'heading' => 'Let\'s get started',
-        'intro' => 'Laravel has an incredibly rich ecosystem.',
-        'suggestion' => 'We suggest starting with the following.',
-        'read_the' => 'Read the',
-        'documentation' => 'Documentation',
-        'watch_at' => 'Watch video tutorials at',
-        'deploy' => 'Deploy now',
-    ],
 ];

@@ -80,7 +80,7 @@ test('a moderator lifts a Ban, after which the Member can log in again', functio
         ->and(ModerationLogEntry::query()->sole()->action)->toBe(ModerationAction::LiftBan);
 
     auth()->logout();
-    $this->post(route('login.store'), ['email' => $this->member->email, 'password' => 'Correct-Horse-7'])->assertRedirect(route('dashboard'));
+    $this->post(route('login.store'), ['email' => $this->member->email, 'password' => 'Correct-Horse-7'])->assertRedirect(route('home'));
 });
 
 test('lifting is offered only where it applies and the rank allows it', function () {

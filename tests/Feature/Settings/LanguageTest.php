@@ -28,7 +28,7 @@ test('a Member without a choice follows the Instance default', function () {
     setDefaultLanguage('de');
 
     $this->actingAs(Member::factory()->create(['locale' => null]))
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page->where('locale', 'de'));
 });
 
@@ -36,7 +36,7 @@ test('a Member\'s own language overrides the Instance default', function (string
     setDefaultLanguage($default);
 
     $this->actingAs(Member::factory()->create(['locale' => $own]))
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page->where('locale', $own));
 })->with([
     'German Member on an English Instance' => ['en', 'de'],

@@ -87,7 +87,7 @@ describe('logging in', function () {
         Cache::flush();
 
         $this->post(route('two-factor.login.store'), ['code' => currentCode($this->member)])
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('home'));
 
         $this->assertAuthenticatedAs($this->member);
     });
@@ -95,7 +95,7 @@ describe('logging in', function () {
     test('accepts a recovery code once', function () {
         $code = $this->member->fresh()->recoveryCodes()[0];
 
-        $this->post(route('two-factor.login.store'), ['recovery_code' => $code])->assertRedirect(route('dashboard'));
+        $this->post(route('two-factor.login.store'), ['recovery_code' => $code])->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($this->member);
         expect($this->member->fresh()->recoveryCodes())->not->toContain($code);
     });

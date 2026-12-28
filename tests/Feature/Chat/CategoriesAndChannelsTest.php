@@ -11,7 +11,7 @@ test('the Owner can create a Category', function () {
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
-    $this->get(route('dashboard'))
+    $this->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('sidebar.categories.0.name', 'General')
             ->where('sidebar.categories.0.channels', []));
@@ -49,7 +49,7 @@ test('Categories and their Channels appear in the sidebar in the order they were
     $this->post(route('channels.store'), ['category_id' => $text->id, 'name' => 'random']);
 
     $this->actingAs(Member::factory()->create())
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertRedirect(route('channels.show', Channel::query()->where('name', 'general')->sole()));
 
     $this->get(route('channels.show', Channel::query()->where('name', 'chess')->sole()))
@@ -95,11 +95,11 @@ test('a Member who is not the Owner cannot create Categories or Channels', funct
 
 test('only the Owner is offered Channel management in the sidebar', function () {
     $this->actingAs(owner())
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page->where('sidebar.canManageChannels', true));
 
     $this->actingAs(Member::factory()->create())
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page->where('sidebar.canManageChannels', false));
 });
 
@@ -144,7 +144,7 @@ test('a Channel needs a name and an existing Category', function (array $input, 
 
 test('the chat home shows the empty state while there are no Channels', function () {
     $this->actingAs(Member::factory()->create())
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Dashboard')

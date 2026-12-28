@@ -22,7 +22,7 @@ test('logging in from the chat client after being sent away from the Admin Panel
 test('logging in from the chat client without a pending Admin Panel visit stays in the chat client', function () {
     $this->withHeaders(['X-Inertia' => 'true'])
         ->post(route('login.store'), ['email' => owner()->email, 'password' => 'password'])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('home'));
 });
 
 test('the Owner can open the Admin Panel', function () {

@@ -125,7 +125,7 @@ return [
     // The app shell: header navigation and the Member menu.
     'nav' => [
         'menu' => 'Navigation menu',
-        'dashboard' => 'Dashboard',
+        'home' => 'Chat',
         'repository' => 'Repository',
         'documentation' => 'Documentation',
         'settings' => 'Settings',

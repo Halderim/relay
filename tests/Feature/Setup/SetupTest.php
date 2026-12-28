@@ -63,7 +63,7 @@ test('completing Setup from the chat client leaves it with a full page load into
 test('completing Setup names the Instance and creates the Owner', function () {
     $this->post(route('setup.store'), setupInput());
 
-    $this->get(route('dashboard'))
+    $this->get(route('home'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('name', 'Gaming Clan')
             ->where('auth.member.username', 'boss')
@@ -109,5 +109,5 @@ test('Setup is locked once it has been completed', function () {
 
 test('the web app manifest is served before Setup, where the browser asks for it', function () {
     $this->get('/manifest.webmanifest')->assertOk()->assertJsonPath('name', 'Chat');
-    $this->get(route('dashboard'))->assertRedirect(route('setup'));
+    $this->get(route('home'))->assertRedirect(route('setup'));
 });

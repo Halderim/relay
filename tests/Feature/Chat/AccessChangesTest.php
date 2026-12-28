@@ -131,7 +131,7 @@ describe('a Direct Conversation', function () {
         $conversation = DirectConversation::factory()->between($ada, $bob)->create();
         Event::fake([AccessChanged::class]);
 
-        $this->actingAs($ada)->delete(route('direct.leave', $conversation))->assertRedirect(route('dashboard'));
+        $this->actingAs($ada)->delete(route('direct.leave', $conversation))->assertRedirect(route('home'));
 
         expect(accessChanges())->toBe([$ada->id => ['direct:'.$conversation->id]]);
     });

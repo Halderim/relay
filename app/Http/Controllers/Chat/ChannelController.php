@@ -142,6 +142,6 @@ class ChannelController extends Controller
 
         $channel->delete();
 
-        return to_route('dashboard');
+        return to_route('home');
     }
 }
