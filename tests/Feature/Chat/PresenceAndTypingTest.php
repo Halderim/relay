@@ -137,3 +137,15 @@ describe('idle time', function () {
             ->assertHasFormErrors(['idle_after_minutes']);
     });
 });
+
+test('presence and the Member channel listen in the app layout, not in the sidebar', function () {
+    // On a phone the sidebar is a drawer that isn't rendered while closed (ticket 43).
+    $layout = file_get_contents(resource_path('js/layouts/app/AppSidebarLayout.vue'));
+    $sidebar = collect(['components/AppSidebar.vue', 'components/chat/ChannelNav.vue', 'components/chat/DirectNav.vue'])
+        ->map(fn (string $path): string => file_get_contents(resource_path("js/{$path}")))
+        ->implode("\n");
+
+    expect($layout)->toContain('<PresenceTracker />', '<MemberEvents />')
+        ->and($sidebar)->not->toContain('PresenceTracker')
+        ->and($sidebar)->not->toContain('MemberEvents');
+});
