@@ -74,7 +74,7 @@ describe('a Member without the view Permission', function () {
     test('lands on the empty chat home instead of the Channel', function () {
         $this->get(route('home'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
+            ->assertInertia(fn (Assert $page) => $page->component('Home'));
     });
 });
 

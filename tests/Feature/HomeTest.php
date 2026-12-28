@@ -10,7 +10,7 @@ test('guests visiting / are redirected to the login page', function () {
 test('members visiting / see the chat', function () {
     $this->actingAs(Member::factory()->create());
 
-    $this->get('/')->assertInertia(fn (Assert $page) => $page->component('Dashboard'));
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->component('Home'));
 });
 
 test('/dashboard redirects to /', function () {
