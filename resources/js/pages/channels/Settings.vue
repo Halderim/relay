@@ -104,7 +104,7 @@ function destroy(): void {
                     <select
                         id="channel-category"
                         name="category_id"
-                        class="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"
+                        class="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs dark:bg-input/30"
                     >
                         <option
                             v-for="category in categories"

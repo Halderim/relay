@@ -90,6 +90,8 @@
 }
 
 :root {
+    /* Native controls (select lists, autofill, checkboxes, scrollbars) follow the theme. */
+    color-scheme: light;
     --background: hsl(0 0% 100%);
     --foreground: hsl(0 0% 3.9%);
     --card: hsl(0 0% 100%);
@@ -127,6 +129,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: hsl(0 0% 3.9%);
     --foreground: hsl(0 0% 98%);
     --card: hsl(0 0% 3.9%);
@@ -168,6 +171,11 @@
     }
     body {
         @apply bg-background text-foreground;
+    }
+    /* Some browsers draw a native select's list in the page's colours: keep it readable. */
+    option,
+    optgroup {
+        @apply bg-popover text-popover-foreground;
     }
 }
 
