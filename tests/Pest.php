@@ -1,5 +1,6 @@
 <?php
 
+use App\Attachments\UploadLimits;
 use App\Mail\MailSettings;
 use App\Models\Member;
 use App\Models\Role;
@@ -29,6 +30,11 @@ pest()->extend(TestCase::class)
         if (! in_array(FreshInstance::class, class_uses_recursive($this), true)) {
             Member::factory()->owner()->create();
         }
+
+        // The upload limits of the shipped stack (docker/php.ini), not those of
+        // whatever PHP runs the tests: CI runners keep PHP's 2 MB default.
+        // Tests about the limits bind their own.
+        app()->instance(UploadLimits::class, new UploadLimits(fileBytes: 100 * 1024 * 1024, requestBytes: 256 * 1024 * 1024));
     })
     ->in('Feature');
 
