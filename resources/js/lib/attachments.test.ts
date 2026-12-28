@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { acceptFiles, extensionOf, formatSize } from './attachments';
 
-const rules = { maxSize: 1024 * 1024, maxFiles: 2, types: ['png', 'pdf'] };
+const rules = {
+    maxSize: 1024 * 1024,
+    maxFiles: 2,
+    maxTotal: 10 * 1024 * 1024,
+    types: ['png', 'pdf'],
+};
 const t = (key: string, replace: Record<string, string | number> = {}) =>
     `${key} ${JSON.stringify(replace)}`;
 
@@ -52,5 +57,19 @@ describe('acceptFiles', () => {
 
         expect(files).toHaveLength(2);
         expect(errors).toEqual(['chat.attachment_too_many {"count":2}']);
+    });
+
+    it("keeps all files of one Message within the server's request limit", () => {
+        const { files, errors } = acceptFiles(
+            [file('a.png', 600)],
+            [file('b.png', 500), file('c.png', 300)],
+            { ...rules, maxFiles: 5, maxTotal: 1000 },
+            t,
+        );
+
+        expect(files.map((f) => f.name)).toEqual(['a.png', 'c.png']);
+        expect(errors).toEqual([
+            'chat.attachments_too_large_total {"size":"1000 B"}',
+        ]);
     });
 });
