@@ -62,7 +62,7 @@ function formatDate(value: string | null): string {
 }
 
 const selectClass =
-    'h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs';
+    'h-9 rounded-md border border-input bg-transparent dark:bg-input/30 px-3 text-sm shadow-xs';
 </script>
 
 <template>
