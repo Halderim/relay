@@ -93,6 +93,23 @@ async function show(event: MouseEvent, index: number): Promise<void> {
     preview.value = index;
 }
 
+/**
+ * A thumbnail's box at most 20rem wide and high, sized before the image has
+ * loaded. With only an aspect ratio, an image that hasn't loaded yet is 0px
+ * high, so a conversation scrolled to its newest Message ended up above it
+ * (at the top, with many images) once they loaded.
+ */
+function thumbnailStyle(image: Attachment): Record<string, string> {
+    if (!image.width || !image.height) {
+        return {};
+    }
+
+    return {
+        aspectRatio: `${image.width} / ${image.height}`,
+        width: `${Math.min(1, image.width / image.height) * 20}rem`,
+    };
+}
+
 const failed = new Set<string>();
 
 /**
@@ -127,11 +144,9 @@ function onImageError(attachment: Attachment, size = 'thumbnail'): void {
                     :alt="image.name"
                     :width="image.width ?? undefined"
                     :height="image.height ?? undefined"
-                    :style="{
-                        aspectRatio: `${image.width} / ${image.height}`,
-                    }"
+                    :style="thumbnailStyle(image)"
                     loading="lazy"
-                    class="block h-auto max-h-80 w-auto max-w-full object-contain sm:max-w-80"
+                    class="block h-auto max-h-80 max-w-full object-contain sm:max-w-80"
                     @error="onImageError(image)"
                 />
             </a>
