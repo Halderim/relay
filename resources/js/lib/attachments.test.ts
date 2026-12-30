@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { acceptFiles, extensionOf, formatSize } from './attachments';
+import {
+    acceptFiles,
+    extensionOf,
+    formatSize,
+    isPlainClick,
+    stepImage,
+} from './attachments';
 
 const rules = {
     maxSize: 1024 * 1024,
@@ -71,5 +77,41 @@ describe('acceptFiles', () => {
         expect(errors).toEqual([
             'chat.attachments_too_large_total {"size":"1000 B"}',
         ]);
+    });
+});
+
+describe('stepImage', () => {
+    it('moves to the next or previous image', () => {
+        expect(stepImage(0, 1, 3)).toBe(1);
+        expect(stepImage(2, -1, 3)).toBe(1);
+    });
+
+    it('stays on the first and the last image', () => {
+        expect(stepImage(0, -1, 3)).toBe(0);
+        expect(stepImage(2, 1, 3)).toBe(2);
+        expect(stepImage(0, 1, 1)).toBe(0);
+    });
+});
+
+describe('isPlainClick', () => {
+    const click = (init: Partial<Parameters<typeof isPlainClick>[0]> = {}) => ({
+        button: 0,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        ...init,
+    });
+
+    it('takes a plain left click', () => {
+        expect(isPlainClick(click())).toBe(true);
+    });
+
+    it('leaves a modified or middle click to the browser', () => {
+        expect(isPlainClick(click({ ctrlKey: true }))).toBe(false);
+        expect(isPlainClick(click({ metaKey: true }))).toBe(false);
+        expect(isPlainClick(click({ shiftKey: true }))).toBe(false);
+        expect(isPlainClick(click({ altKey: true }))).toBe(false);
+        expect(isPlainClick(click({ button: 1 }))).toBe(false);
     });
 });
