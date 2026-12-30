@@ -77,3 +77,30 @@ export function acceptFiles(
 
     return { files, errors };
 }
+
+/**
+ * The image shown after stepping by delta (-1 or 1) through a Message's
+ * images: the first and the last stay put rather than wrap around.
+ */
+export function stepImage(index: number, delta: number, count: number): number {
+    return Math.min(Math.max(index + delta, 0), count - 1);
+}
+
+/**
+ * A plain left click: modified and middle clicks are left to the browser,
+ * so they still open the link in a new tab or window.
+ */
+export function isPlainClick(
+    event: Pick<
+        MouseEvent,
+        'button' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'
+    >,
+): boolean {
+    return (
+        event.button === 0 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.altKey
+    );
+}

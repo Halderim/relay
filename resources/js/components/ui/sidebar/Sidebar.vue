@@ -21,6 +21,14 @@ const props = withDefaults(defineProps<SidebarProps>(), {
 const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
 
 const { t } = useTranslations()
+
+// Closing the drawer gives focus back to the trigger in the page header, and
+// the browser scrolls to it: in a conversation that left the newest Message
+// for the top of the page. Focus the trigger without scrolling instead.
+function returnFocus(event: Event) {
+  event.preventDefault()
+  document.querySelector<HTMLElement>('[data-sidebar="trigger"]')?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
@@ -39,6 +47,7 @@ const { t } = useTranslations()
       data-slot="sidebar"
       data-mobile="true"
       :side="side"
+      @close-auto-focus="returnFocus"
       class="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
       :style="{
         '--sidebar-width': SIDEBAR_WIDTH_MOBILE,

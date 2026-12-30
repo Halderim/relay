@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { InfiniteScroll, router, usePage } from '@inertiajs/vue3';
 import { Users } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
 import {
@@ -159,22 +159,40 @@ const history = computed(() => {
         .reverse();
 });
 
-// Opened from a search result: show that Message once the history has rendered
-// (the reverse InfiniteScroll starts at the newest end).
+/**
+ * Where a conversation opens: at the newest Message, or at the one a search
+ * result points to.
+ */
+function showStart(): void {
+    if (props.focusId) {
+        document
+            .getElementById(`message-${props.focusId}`)
+            ?.scrollIntoView({ block: 'center' });
+    } else {
+        window.scrollTo({ top: document.documentElement.scrollHeight });
+    }
+}
+
+// The reverse InfiniteScroll scrolls to the newest end when it mounts, but a
+// visit resets the window's scroll after the new page has mounted, which put
+// the view back at the oldest loaded Message. So the start is shown again
+// once the visit has finished (navigate fires after that reset).
+const stopWaitingForVisit = router.on('navigate', () => {
+    stopWaitingForVisit();
+    showStart();
+});
+onBeforeUnmount(stopWaitingForVisit);
+
 onMounted(() => {
+    showStart();
+
     if (!props.focusId) {
         return;
     }
 
-    window.setTimeout(() => {
-        const target = document.getElementById(`message-${props.focusId}`);
-        target?.scrollIntoView({ block: 'center' });
-        target?.classList.add('bg-primary/10');
-        window.setTimeout(
-            () => target?.classList.remove('bg-primary/10'),
-            2500,
-        );
-    }, 100);
+    const target = document.getElementById(`message-${props.focusId}`);
+    target?.classList.add('bg-primary/10');
+    window.setTimeout(() => target?.classList.remove('bg-primary/10'), 2500);
 });
 
 async function scrollToNewest(): Promise<void> {

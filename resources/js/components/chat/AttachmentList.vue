@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Download, FileText } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import ImagePreview from '@/components/chat/ImagePreview.vue';
 import { useTranslations } from '@/composables/useTranslations';
-import { formatSize } from '@/lib/attachments';
+import { formatSize, isPlainClick } from '@/lib/attachments';
 import { conversationRoutes } from '@/lib/conversation';
 import type { ConversationRef } from '@/lib/conversation';
 import type { Attachment } from '@/types';
@@ -50,8 +51,11 @@ function refresh(): Promise<void> {
     return refreshing;
 }
 
-/** Open a link whose URL may have expired since the page loaded. */
-async function open(event: MouseEvent, attachment: Attachment): Promise<void> {
+/** Download a file whose URL may have expired since the page loaded. */
+async function download(
+    event: MouseEvent,
+    attachment: Attachment,
+): Promise<void> {
     if (!expired(attachment)) {
         return;
     }
@@ -61,16 +65,62 @@ async function open(event: MouseEvent, attachment: Attachment): Promise<void> {
     const fresh = current.value.find((a) => a.id === attachment.id);
 
     if (fresh) {
-        window.open(fresh.url, '_blank', 'noopener');
+        const link = document.createElement('a');
+        link.href = fresh.url;
+        link.download = fresh.name;
+        link.click();
     }
 }
 
-const failed = new Set<number>();
+/** The image shown in the preview, as an index into images. */
+const preview = ref<number | null>(null);
 
-/** A thumbnail or image whose URL expired: refresh once per Attachment. */
-function onImageError(attachment: Attachment): void {
-    if (!failed.has(attachment.id)) {
-        failed.add(attachment.id);
+/**
+ * Show an image in the preview. Modified and middle clicks still open it in
+ * a new tab, as a plain link.
+ */
+async function show(event: MouseEvent, index: number): Promise<void> {
+    if (!isPlainClick(event)) {
+        return;
+    }
+
+    event.preventDefault();
+
+    if (expired(images.value[index])) {
+        await refresh();
+    }
+
+    preview.value = index;
+}
+
+/**
+ * A thumbnail's box at most 20rem wide and high, sized before the image has
+ * loaded. With only an aspect ratio, an image that hasn't loaded yet is 0px
+ * high, so a conversation scrolled to its newest Message ended up above it
+ * (at the top, with many images) once they loaded.
+ */
+function thumbnailStyle(image: Attachment): Record<string, string> {
+    if (!image.width || !image.height) {
+        return {};
+    }
+
+    return {
+        aspectRatio: `${image.width} / ${image.height}`,
+        width: `${Math.min(1, image.width / image.height) * 20}rem`,
+    };
+}
+
+const failed = new Set<string>();
+
+/**
+ * A thumbnail, or an image in the preview, whose URL expired: refresh once
+ * per Attachment and size.
+ */
+function onImageError(attachment: Attachment, size = 'thumbnail'): void {
+    const key = `${attachment.id}:${size}`;
+
+    if (!failed.has(key)) {
+        failed.add(key);
         void refresh();
     }
 }
@@ -80,24 +130,23 @@ function onImageError(attachment: Attachment): void {
     <div v-if="current.length > 0" class="mt-1 flex flex-col gap-1.5">
         <div v-if="images.length > 0" class="flex flex-wrap gap-1.5">
             <a
-                v-for="image in images"
+                v-for="(image, index) in images"
                 :key="image.id"
                 :href="image.url"
                 target="_blank"
                 rel="noopener"
+                aria-haspopup="dialog"
                 class="block overflow-hidden rounded-md border bg-muted"
-                @click="open($event, image)"
+                @click="show($event, index)"
             >
                 <img
                     :src="image.thumbnail_url ?? image.url"
                     :alt="image.name"
                     :width="image.width ?? undefined"
                     :height="image.height ?? undefined"
-                    :style="{
-                        aspectRatio: `${image.width} / ${image.height}`,
-                    }"
+                    :style="thumbnailStyle(image)"
                     loading="lazy"
-                    class="block h-auto max-h-80 w-auto max-w-full object-contain sm:max-w-80"
+                    class="block h-auto max-h-80 max-w-full object-contain sm:max-w-80"
                     @error="onImageError(image)"
                 />
             </a>
@@ -108,7 +157,7 @@ function onImageError(attachment: Attachment): void {
             :href="file.url"
             class="flex w-fit max-w-full items-center gap-3 rounded-md border bg-muted/40 px-3 py-2 text-sm hover:bg-muted"
             :aria-label="t('chat.download', { name: file.name })"
-            @click="open($event, file)"
+            @click="download($event, file)"
         >
             <FileText class="size-5 shrink-0 text-muted-foreground" />
             <span class="min-w-0">
@@ -119,5 +168,11 @@ function onImageError(attachment: Attachment): void {
             </span>
             <Download class="ml-2 size-4 shrink-0 text-muted-foreground" />
         </a>
+        <ImagePreview
+            v-model:index="preview"
+            :images="images"
+            @download="download"
+            @error="onImageError($event, 'full')"
+        />
     </div>
 </template>
