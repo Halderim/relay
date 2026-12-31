@@ -1,16 +1,18 @@
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import MarkdownIt from 'markdown-it';
-import type { StateInline } from 'markdown-it';
+import type { StateBlock, StateInline } from 'markdown-it';
 import type { EmojiMap } from '@/lib/customEmojis';
 
 /**
  * Renders Message bodies, which are stored as raw text, as the restricted
  * Markdown subset of the spec: bold, italic, strikethrough, inline code, fenced
- * code with highlighting, links, block quotes and ||spoilers||, plus the
- * Instance's Custom Emojis as :name:. Raw HTML, images from anywhere else,
- * headings and every other Markdown construct stay plain text, and the
- * output is sanitised again by DOMPurify as a second line of defence.
+ * code with highlighting, links, block quotes, lists, headings of three levels,
+ * tables, rules and ||spoilers||, plus the Instance's Custom Emojis as :name:.
+ * Raw HTML, images from anywhere else and every other Markdown construct stay
+ * plain text, and the output is sanitised again by DOMPurify as a second line
+ * of defence. The server finds Mentions by the same blocks
+ * (App\Chat\MentionMarkdown): what is enabled here has to be known there.
  */
 
 // Starting from the empty preset means a rule has to be enabled on purpose.
@@ -18,6 +20,8 @@ const md = new MarkdownIt('zero', {
     html: false,
     linkify: true,
     breaks: true,
+    // Whatever is nested deeper would vanish; the preset's 20 is ten lists.
+    maxNesting: 100,
     highlight: (code, language) => {
         if (language && hljs.getLanguage(language)) {
             return hljs.highlight(code, { language, ignoreIllegals: true })
@@ -33,6 +37,8 @@ md.enable([
     'linkify',
     'blockquote',
     'fence',
+    'hr',
+    'list',
     'paragraph',
     'autolink',
     'backticks',
@@ -42,7 +48,59 @@ md.enable([
     'link',
     'newline',
     'strikethrough',
+    'table',
 ]);
+
+const HEADING = /^(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
+
+/**
+ * # to ### with text after them; from #### on it stays text. They are
+ * paragraphs that look like headings, so that Messages don't add to the page's
+ * outline.
+ */
+function heading(
+    state: StateBlock,
+    startLine: number,
+    _endLine: number,
+    silent: boolean,
+): boolean {
+    if (state.sCount[startLine] - state.blkIndent >= 4) {
+        return false;
+    }
+
+    const match = HEADING.exec(
+        state.src.slice(
+            state.bMarks[startLine] + state.tShift[startLine],
+            state.eMarks[startLine],
+        ),
+    );
+
+    if (!match || /^#*$/.test(match[2])) {
+        return false;
+    }
+
+    if (!silent) {
+        state.line = startLine + 1;
+        const map: [number, number] = [startLine, state.line];
+
+        const open = state.push('message_heading_open', 'p', 1);
+        open.attrSet('class', `heading heading-${match[1].length}`);
+        open.map = map;
+
+        const inline = state.push('inline', '', 0);
+        inline.content = match[2];
+        inline.map = map;
+        inline.children = [];
+
+        state.push('message_heading_close', 'p', -1);
+    }
+
+    return true;
+}
+
+md.block.ruler.before('paragraph', 'message_heading', heading, {
+    alt: ['paragraph', 'blockquote'],
+});
 
 const PIPE = 0x7c;
 
@@ -256,6 +314,21 @@ type RenderEnv = {
     emojiOnly?: boolean;
 };
 
+// A wide table scrolls within its Message.
+md.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n';
+md.renderer.rules.table_close = () => '</table></div>\n';
+
+// markdown-it aligns cells with a style attribute, which isn't allowed here.
+for (const rule of ['th_open', 'td_open']) {
+    md.renderer.rules[rule] = (tokens, index) => {
+        const align = /^text-align:(left|center|right)$/.exec(
+            String(tokens[index].attrGet('style') ?? ''),
+        )?.[1];
+
+        return `<${tokens[index].tag}${align ? ` align="${align}"` : ''}>`;
+    };
+}
+
 // Links open in a new tab and pass on neither the opener nor any ranking.
 const renderToken = md.renderer.renderToken.bind(md.renderer);
 md.renderer.rules.link_open = (tokens, index, options) => {
@@ -271,8 +344,12 @@ const SANITIZE_OPTIONS = {
         'blockquote',
         'br',
         'code',
+        'div',
         'em',
+        'hr',
         'img',
+        'li',
+        'ol',
         'p',
         'picture',
         'pre',
@@ -280,8 +357,16 @@ const SANITIZE_OPTIONS = {
         'source',
         'span',
         'strong',
+        'table',
+        'tbody',
+        'td',
+        'th',
+        'thead',
+        'tr',
+        'ul',
     ],
     ALLOWED_ATTR: [
+        'align',
         'alt',
         'class',
         'height',
@@ -291,6 +376,7 @@ const SANITIZE_OPTIONS = {
         'role',
         'src',
         'srcset',
+        'start',
         'tabindex',
         'target',
         'title',

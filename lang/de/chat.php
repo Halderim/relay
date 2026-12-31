@@ -144,6 +144,33 @@ return [
         'log_out' => 'Abmelden',
     ],
 
+    // Die Übersicht der Formatierungen am Eingabefeld.
+    'formatting' => [
+        'button' => 'Formatierung',
+        'title' => 'Nachrichten formatieren',
+        'description' => 'Links steht, was du schreibst, rechts, wie es aussieht.',
+        'text' => 'Text',
+        'one' => 'Eins',
+        'two' => 'Zwei',
+        'three' => 'Drei',
+        'bold' => 'Fett',
+        'italic' => 'Kursiv',
+        'strikethrough' => 'Durchgestrichen',
+        'spoiler' => 'Spoiler',
+        'spoiler_note' => 'Verdeckt, bis jemand darauf klickt. In einer Tabelle: \|\|Text\|\|',
+        'link' => 'Link',
+        'code' => 'Code',
+        'code_block' => 'Codeblock',
+        'code_block_note' => 'Die Sprache nach den ersten Backticks ist freiwillig und färbt den Code ein.',
+        'quote' => 'Zitat',
+        'headings' => 'Überschriften',
+        'bullets' => 'Aufzählung',
+        'numbers' => 'Nummerierte Liste',
+        'table' => 'Tabelle',
+        'table_note' => 'Doppelpunkte in der zweiten Zeile richten die Spalte aus: links, mittig (:-:) oder rechts.',
+        'rule' => 'Trennlinie',
+    ],
+
     // Screenreader-Beschriftungen der gemeinsamen UI-Komponenten.
     'ui' => [
         'close' => 'Schließen',

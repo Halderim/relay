@@ -144,6 +144,33 @@ return [
         'log_out' => 'Log out',
     ],
 
+    // The overview of formatting at the composer.
+    'formatting' => [
+        'button' => 'Formatting',
+        'title' => 'Formatting Messages',
+        'description' => 'What you write is on the left, how it looks on the right.',
+        'text' => 'Text',
+        'one' => 'One',
+        'two' => 'Two',
+        'three' => 'Three',
+        'bold' => 'Bold',
+        'italic' => 'Italic',
+        'strikethrough' => 'Strikethrough',
+        'spoiler' => 'Spoiler',
+        'spoiler_note' => 'Hidden until someone clicks it. In a table: \|\|text\|\|',
+        'link' => 'Link',
+        'code' => 'Code',
+        'code_block' => 'Code block',
+        'code_block_note' => 'The language after the first backticks is optional and colours the code.',
+        'quote' => 'Quote',
+        'headings' => 'Headings',
+        'bullets' => 'Bulleted list',
+        'numbers' => 'Numbered list',
+        'table' => 'Table',
+        'table_note' => 'Colons in the second line align the column: left, centred (:-:) or right.',
+        'rule' => 'Rule',
+    ],
+
     // Screen-reader labels of the shared UI components.
     'ui' => [
         'close' => 'Close',
