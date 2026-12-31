@@ -8,13 +8,16 @@ use App\Events\ReactionAdded;
 use App\Events\ReactionRemoved;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MessageResource;
+use App\Models\CustomEmoji;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Reaction;
 use App\Settings\Setting;
 use App\Settings\Settings;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -38,12 +41,16 @@ class ReactionController extends Controller
             throw ValidationException::withMessages(['emoji' => __('chat.too_many_reactions')]);
         }
 
-        // createOrFirst leans on the unique index, so a double click adds one Reaction.
-        $reaction = Reaction::unguarded(fn (): Reaction => Reaction::query()->createOrFirst([
-            'message_id' => $message->id,
-            'member_id' => $member->id,
-            'emoji' => $emoji,
-        ]));
+        $reaction = DB::transaction(function () use ($message, $member, $emoji): Reaction {
+            $this->holdCustomEmoji($emoji);
+
+            // createOrFirst leans on the unique index, so a double click adds one Reaction.
+            return Reaction::unguarded(fn (): Reaction => Reaction::query()->createOrFirst([
+                'message_id' => $message->id,
+                'member_id' => $member->id,
+                'emoji' => $emoji,
+            ]));
+        });
 
         if ($reaction->wasRecentlyCreated) {
             LiveUpdates::send(new ReactionAdded($conversation, $message->id, $member->id, $emoji));
@@ -75,11 +82,26 @@ class ReactionController extends Controller
     private function emoji(Request $request): string
     {
         $request->validate(
-            ['emoji' => ['required', 'string', 'max:64', 'regex:'.Reaction::EMOJI_PATTERN]],
-            ['emoji.regex' => __('chat.not_an_emoji')],
+            ['emoji' => ['required', 'string', 'max:64', function (string $attribute, mixed $value, Closure $fail): void {
+                if (preg_match(Reaction::EMOJI_PATTERN, (string) $value) !== 1 && preg_match(CustomEmoji::REACTION_PATTERN, (string) $value) !== 1) {
+                    $fail(__('chat.not_an_emoji'));
+                }
+            }]],
         );
 
         return $request->string('emoji')->toString();
+    }
+
+    /**
+     * A Custom Emoji has to exist, and to stay until the Reaction is stored, so
+     * that deleting it leaves no Reaction behind.
+     */
+    private function holdCustomEmoji(string $emoji): void
+    {
+        if (preg_match(CustomEmoji::REACTION_PATTERN, $emoji) === 1
+            && CustomEmoji::query()->where('name', trim($emoji, ':'))->sharedLock()->first() === null) {
+            throw ValidationException::withMessages(['emoji' => __('chat.no_such_custom_emoji')]);
+        }
     }
 
     private function reactions(Message $message): JsonResponse

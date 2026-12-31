@@ -1,7 +1,7 @@
 import type { Directive } from 'vue';
 import type { Translations } from '@/composables/useTranslations';
 import type { Auth } from '@/types/auth';
-import type { Sidebar } from '@/types/chat';
+import type { CustomEmoji, Sidebar } from '@/types/chat';
 
 export type Branding = {
     /** A versioned URL of the uploaded logo, or null for the built-in mark. */
@@ -38,6 +38,8 @@ declare module '@inertiajs/core' {
             presence: { idleAfterMinutes: number } | null;
             /** Null for guests. */
             sidebar: Sidebar | null;
+            /** By name; null for guests. */
+            customEmojis: CustomEmoji[] | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

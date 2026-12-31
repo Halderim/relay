@@ -18,7 +18,7 @@ return [
     'none' => 'No Custom Emojis yet',
     'none_description' => 'Upload images that every Member can use in Messages and Reactions.',
     'delete_heading' => 'Delete :name?',
-    'delete_description' => 'Messages that use it show its name as text again. This can\'t be undone.',
+    'delete_description' => '{0} Messages that use it show its name as text again. No Reactions use it. This can\'t be undone.|{1} Messages that use it show its name as text again, and 1 Reaction is deleted. This can\'t be undone.|[2,*] Messages that use it show its name as text again, and :count Reactions are deleted. This can\'t be undone.',
     'wrong_type' => 'Only PNG, WebP and GIF images can be used.',
     'unreadable' => 'This image can\'t be read.',
     'animation_too_large' => 'An animated image may be at most :max pixels wide and high.',

@@ -18,7 +18,7 @@ return [
     'none' => 'Noch keine eigenen Emojis',
     'none_description' => 'Lade Bilder hoch, die alle Mitglieder in Nachrichten und Reaktionen verwenden können.',
     'delete_heading' => ':name löschen?',
-    'delete_description' => 'Nachrichten, die es verwenden, zeigen wieder seinen Namen als Text. Das lässt sich nicht rückgängig machen.',
+    'delete_description' => '{0} Nachrichten, die es verwenden, zeigen wieder seinen Namen als Text. Reaktionen damit gibt es keine. Das lässt sich nicht rückgängig machen.|{1} Nachrichten, die es verwenden, zeigen wieder seinen Namen als Text, und 1 Reaktion wird gelöscht. Das lässt sich nicht rückgängig machen.|[2,*] Nachrichten, die es verwenden, zeigen wieder seinen Namen als Text, und :count Reaktionen werden gelöscht. Das lässt sich nicht rückgängig machen.',
     'wrong_type' => 'Nur Bilder im Format PNG, WebP oder GIF sind möglich.',
     'unreadable' => 'Dieses Bild kann nicht gelesen werden.',
     'animation_too_large' => 'Ein animiertes Bild darf höchstens :max Pixel breit und hoch sein.',

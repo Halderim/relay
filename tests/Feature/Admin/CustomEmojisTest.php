@@ -10,6 +10,7 @@ use App\Filament\Resources\CustomEmojis\CustomEmojiResource;
 use App\Filament\Resources\CustomEmojis\Pages\ListCustomEmojis;
 use App\Models\CustomEmoji;
 use App\Models\Member;
+use App\Models\Reaction;
 use App\Models\Role;
 use App\Settings\Settings;
 use Filament\Actions\DeleteAction;
@@ -233,6 +234,16 @@ test('deleting one removes its files and frees its name', function () {
         ->and(Storage::disk(AttachmentStorage::LOCAL)->allFiles())->toBe([]);
     customEmoji('gone');
 });
+
+test('the confirmation says how many Reactions go with it', function (int $count, string $text) {
+    $emoji = customEmoji('wave');
+    Reaction::factory()->count($count)->create(['emoji' => ':wave:']);
+    Reaction::factory()->create(['emoji' => '👋']);
+
+    $page = Livewire::test(ListCustomEmojis::class)->mountAction(TestAction::make(DeleteAction::class)->table($emoji));
+
+    expect($page->instance()->getMountedAction()?->getModalDescription())->toContain($text);
+})->with([[0, 'No Reactions use it'], [1, '1 Reaction is deleted'], [3, '3 Reactions are deleted']]);
 
 test('the list is searchable by name', function () {
     $cat = customEmoji('cat');

@@ -3,6 +3,9 @@
 namespace App\Emoji;
 
 use App\Attachments\AttachmentStorage;
+use App\Chat\LiveUpdates;
+use App\Events\CustomEmojiDeleted;
+use App\Events\CustomEmojisAdded;
 use App\Models\CustomEmoji;
 use App\Settings\Setting;
 use App\Settings\Settings;
@@ -47,16 +50,46 @@ class CustomEmojis
         Cache::lock('custom-emojis', 60)->block(10, function () use ($uploads): void {
             $names = array_map(fn (array $upload): string => Str::lower(trim($upload['name'])), $uploads);
             $images = $this->validate($uploads, $names);
-            $this->store($names, $images);
+
+            foreach (array_chunk($this->store($names, $images), CustomEmojisAdded::PER_EVENT) as $emojis) {
+                LiveUpdates::send(new CustomEmojisAdded($emojis));
+            }
         });
     }
 
+    /**
+     * All of them for the client, by name.
+     *
+     * @return array<int, array{name: string, url: string, still_url: string, width: int, height: int}>
+     */
+    public function forClient(): array
+    {
+        return CustomEmoji::query()->orderBy('name')->get()->map(fn (CustomEmoji $emoji): array => $emoji->forClient())->all();
+    }
+
+    /**
+     * Different after every adding and deleting, as ids are never used again.
+     */
+    public function version(): string
+    {
+        return CustomEmoji::query()->max('id').'-'.CustomEmoji::query()->count();
+    }
+
+    /**
+     * Also deletes the Reactions with it. Messages keep its name as text.
+     */
     public function delete(CustomEmoji $emoji): bool
     {
         DB::transaction(function () use ($emoji): void {
+            // The entry goes first: that waits for Reactions being added with it
+            // (ReactionController), and later ones find it gone.
             $emoji->delete();
+            $emoji->reactions()->delete();
 
-            DB::afterCommit(fn () => $this->deleteFiles($emoji->disk, array_filter([$emoji->path, $emoji->still_path])));
+            DB::afterCommit(function () use ($emoji): void {
+                LiveUpdates::send(new CustomEmojiDeleted($emoji->name));
+                $this->deleteFiles($emoji->disk, array_filter([$emoji->path, $emoji->still_path]));
+            });
         });
 
         return true;
@@ -104,8 +137,9 @@ class CustomEmojis
     /**
      * @param  array<string, string>  $names
      * @param  array<string, EmojiImage>  $images
+     * @return array<int, CustomEmoji>
      */
-    private function store(array $names, array $images): void
+    private function store(array $names, array $images): array
     {
         $disk = $this->storage->uploadDisk();
         $written = [];
@@ -119,9 +153,11 @@ class CustomEmojis
         };
 
         try {
-            DB::transaction(function () use ($names, $images, $disk, $put): void {
+            return DB::transaction(function () use ($names, $images, $disk, $put): array {
+                $emojis = [];
+
                 foreach ($images as $key => $image) {
-                    (new CustomEmoji)->forceFill([
+                    $emojis[] = $emoji = (new CustomEmoji)->forceFill([
                         'name' => $names[$key],
                         'disk' => $disk,
                         'path' => $put($image->contents, $image->extension),
@@ -129,8 +165,11 @@ class CustomEmojis
                         'still_path' => $image->still === null ? null : $put($image->still, 'webp'),
                         'width' => $image->width,
                         'height' => $image->height,
-                    ])->save();
+                    ]);
+                    $emoji->save();
                 }
+
+                return $emojis;
             });
         } catch (\Throwable $exception) {
             $this->deleteFiles($disk, $written);

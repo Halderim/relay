@@ -1,10 +1,14 @@
 <?php
 
 use App\Access\Permission;
+use App\Emoji\CustomEmojis;
+use App\Events\CustomEmojiDeleted;
 use App\Events\ReactionAdded;
 use App\Events\ReactionRemoved;
 use App\Models\Channel;
 use App\Models\ChannelOverride;
+use App\Models\CustomEmoji;
+use App\Models\DirectConversation;
 use App\Models\Member;
 use App\Models\Message;
 use App\Models\Reaction;
@@ -136,6 +140,65 @@ test('only single Unicode emoji are accepted', function (string $emoji, bool $va
     'markup' => ['<b>', false],
     'empty' => ['', false],
 ]);
+
+describe('Custom Emojis', function () {
+    beforeEach(function () {
+        Event::fake([CustomEmojiDeleted::class, ReactionAdded::class, ReactionRemoved::class]);
+        $this->wave = (new CustomEmoji)->forceFill(['name' => 'wave', 'disk' => 'attachments', 'path' => 'emojis/a.webp', 'mime' => 'image/webp', 'width' => 32, 'height' => 32]);
+        $this->wave->save();
+    });
+
+    test('a Member reacts with one and takes it back', function () {
+        $this->actingAs($this->member);
+
+        react($this->message, ':wave:')->assertOk()->assertJsonPath('reactions', [['emoji' => ':wave:', 'member_ids' => [$this->member->id]]]);
+        react($this->message, ':wave:')->assertOk();
+        expect(Reaction::query()->count())->toBe(1);
+        Event::assertDispatchedTimes(ReactionAdded::class, 1);
+
+        unreact($this->message, ':wave:')->assertOk()->assertJsonPath('reactions', []);
+        Event::assertDispatched(ReactionRemoved::class, fn (ReactionRemoved $event): bool => $event->emoji === ':wave:');
+    });
+
+    test('also in a Direct Conversation', function () {
+        $direct = DirectConversation::factory()->between($this->member, Member::factory()->create())->create();
+        $message = Message::factory()->create(['channel_id' => null, 'direct_conversation_id' => $direct->id]);
+
+        $this->actingAs($this->member)
+            ->postJson(route('direct.messages.reactions.store', [$direct, $message]), ['emoji' => ':wave:'])
+            ->assertOk();
+    });
+
+    test('names that don\'t exist are refused', function (string $emoji) {
+        $this->actingAs($this->member);
+
+        react($this->message, $emoji)->assertJsonValidationErrors('emoji');
+        expect(Reaction::query()->count())->toBe(0);
+    })->with([':nope:', ':WAVE:', 'wave', ':wave', ':wave::wave:', ':wave: ok', ":wave:\n:"]);
+
+    test('they count towards the limit and need the Permission', function () {
+        app(Settings::class)->set(Setting::ReactionMaxEmoji, 1);
+        $this->actingAs($this->member);
+
+        react($this->message, '👍')->assertOk();
+        react($this->message, ':wave:')->assertJsonValidationErrors(['emoji' => __('chat.too_many_reactions')]);
+
+        ChannelOverride::factory()->for($this->channel)->for(Role::everyone())->create(['deny' => [Permission::AddReactions->value]]);
+        react($this->message, ':wave:')->assertForbidden();
+    });
+
+    test('deleting one deletes its Reactions and no others', function () {
+        Reaction::factory()->for($this->message)->count(2)->create(['emoji' => ':wave:']);
+        $other = Reaction::factory()->for($this->message)->create(['emoji' => '👋']);
+        expect($this->wave->reactions()->count())->toBe(2);
+
+        app(CustomEmojis::class)->delete($this->wave);
+
+        expect(Reaction::query()->pluck('id')->all())->toBe([$other->id]);
+        $this->actingAs($this->member);
+        react($this->message, ':wave:')->assertJsonValidationErrors(['emoji' => __('chat.no_such_custom_emoji')]);
+    });
+});
 
 test('by default a Message takes at most 20 different emoji, but more Members on existing ones', function () {
     $emoji = ['😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂', '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩', '😘', '😗', '😚', '😙'];
