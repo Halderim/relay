@@ -120,13 +120,13 @@ export type AttachmentRules = {
     types: string[];
 };
 
-/** One emoji on a Message, with the Members who chose it, in order of first use. */
+/** One emoji on a Message, a Custom Emoji as :name:, with the Members who chose it, in order of first use. */
 export type ReactionGroup = {
     emoji: string;
     member_ids: number[];
 };
 
-/** An image Members use as :name: in Messages. */
+/** An image Members use as :name: in Messages and Reactions. */
 export type CustomEmoji = {
     name: string;
     url: string;

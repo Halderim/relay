@@ -54,6 +54,7 @@ test('the export holds the profile and only the Member\'s own Messages, Attachme
     Message::factory()->inDirect($direct)->for($this->member, 'author')->create(['body' => 'privately']);
     Message::factory()->for($channel)->create(['body' => 'someone else\'s words']);
     Reaction::factory()->for($this->member)->for($own)->create(['emoji' => '👍']);
+    Reaction::factory()->for($this->member)->for($own)->create(['emoji' => ':wave:']);
 
     $this->actingAs($this->member)->post(route('exports.store'));
 
@@ -64,6 +65,7 @@ test('the export holds the profile and only the Member\'s own Messages, Attachme
         ->and($data['messages'][0]['attachments'][0])->toMatchArray(['name' => 'plan.pdf'])
         ->and($data['messages'][1]['conversation'])->toBe(['type' => 'direct', 'id' => $direct->id])
         ->and($data['reactions'][0])->toMatchArray(['message_id' => $own->id, 'emoji' => '👍'])
+        ->and($data['reactions'][1])->toMatchArray(['message_id' => $own->id, 'emoji' => ':wave:'])
         ->and(json_encode($data))->not->toContain('someone else');
     Event::assertDispatched(DataExportReady::class, fn (DataExportReady $event): bool => $event->broadcastOn()->name === 'private-members.'.$this->member->id);
 });

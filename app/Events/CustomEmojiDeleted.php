@@ -7,7 +7,8 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * A Custom Emoji is gone: every open tab shows its name as text again.
+ * A Custom Emoji is gone: every open tab shows its name as text again
+ * and drops the Reactions with it.
  */
 class CustomEmojiDeleted implements ShouldBroadcastNow
 {

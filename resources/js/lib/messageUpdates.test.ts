@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     addReaction,
+    dropReactions,
     excerpt,
     removeMessage,
     removeReaction,
@@ -95,6 +96,25 @@ describe('Reactions', () => {
 
         expect(result[0].reactions).toEqual([]);
         expect(result[1].reactions).toEqual([{ emoji: '👍', member_ids: [5] }]);
+    });
+
+    it('drops those of a deleted Custom Emoji from every Message', () => {
+        const wave = { emoji: ':wave:', member_ids: [1] };
+        const thumb = { emoji: '👍', member_ids: [1] };
+        const result = dropReactions(
+            [
+                message(1, { reactions: [wave, thumb] }),
+                message(2, { reactions: [wave] }),
+                message(3, { reactions: [thumb] }),
+            ],
+            ':wave:',
+        );
+
+        expect(result.map(({ reactions }) => reactions)).toEqual([
+            [thumb],
+            [],
+            [thumb],
+        ]);
     });
 });
 

@@ -79,6 +79,8 @@ return [
     'insert_emoji' => 'Emoji einfügen',
     'search_custom_emojis' => 'Eigene Emojis suchen',
     'no_custom_emoji_found' => 'Kein eigenes Emoji mit diesem Namen',
+    'no_such_custom_emoji' => 'Dieses eigene Emoji gibt es nicht mehr.',
+    'other_emoji' => 'Beliebiges anderes Emoji',
     'unread' => 'Ungelesene Nachrichten',
     'unread_mentions' => ':count ungelesene Erwähnungen',
     'new_messages' => 'Neu',

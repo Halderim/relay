@@ -39,7 +39,7 @@ class CustomEmojisTable
                 DeleteAction::make()
                     ->using(fn (CustomEmoji $record, CustomEmojis $emojis): bool => $emojis->delete($record))
                     ->modalHeading(fn (CustomEmoji $record): string => __('emojis.delete_heading', ['name' => $record->name]))
-                    ->modalDescription(__('emojis.delete_description')),
+                    ->modalDescription(fn (CustomEmoji $record): string => trans_choice('emojis.delete_description', $record->reactions()->count())),
             ]);
     }
 }

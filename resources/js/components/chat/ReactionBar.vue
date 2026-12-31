@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { SmilePlus } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import CustomEmojiImage from '@/components/chat/CustomEmojiImage.vue';
+import EmojiPicker from '@/components/chat/EmojiPicker.vue';
+import { useCustomEmojis } from '@/composables/useCustomEmojis';
 import { useTranslations } from '@/composables/useTranslations';
 import { cn } from '@/lib/utils';
 import type { ReactionGroup } from '@/types';
@@ -23,33 +21,14 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useTranslations();
-
-/** A small palette; any other emoji can be typed into the field below it. */
-const palette = [
-    '👍',
-    '👎',
-    '😂',
-    '❤️',
-    '🎉',
-    '😮',
-    '😢',
-    '🙏',
-    '🔥',
-    '👀',
-    '✅',
-    '❌',
-    '🤔',
-    '😅',
-    '🙌',
-    '💯',
-];
+const { emojis } = useCustomEmojis();
 
 const custom = ref('');
-const open = ref(false);
 
 const groups = computed(() =>
     props.reactions.map((group) => ({
         ...group,
+        image: emojis.value.get(group.emoji.replace(/^:|:$/g, '')),
         reacted: group.member_ids.includes(props.memberId),
     })),
 );
@@ -60,7 +39,6 @@ function pick(emoji: string): void {
     );
 
     emit('toggle', emoji, reacted);
-    open.value = false;
     custom.value = '';
 }
 </script>
@@ -78,8 +56,8 @@ function pick(emoji: string): void {
             :aria-pressed="group.reacted"
             :title="
                 t('chat.reacted_by', {
-                    emoji: group.emoji,
                     count: group.member_ids.length,
+                    emoji: group.emoji,
                 })
             "
             :class="
@@ -92,47 +70,34 @@ function pick(emoji: string): void {
             "
             @click="emit('toggle', group.emoji, group.reacted)"
         >
-            <span>{{ group.emoji }}</span>
+            <CustomEmojiImage v-if="group.image" :emoji="group.image" small />
+            <span v-else>{{ group.emoji }}</span>
             <span class="tabular-nums">{{ group.member_ids.length }}</span>
         </button>
 
-        <DropdownMenu v-if="canReact" v-model:open="open">
-            <DropdownMenuTrigger as-child>
-                <button
-                    type="button"
-                    class="flex h-6 items-center rounded-full border px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    :title="t('chat.add_reaction')"
-                >
-                    <SmilePlus class="size-3.5" />
-                    <span class="sr-only">{{ t('chat.add_reaction') }}</span>
-                </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" class="w-56 p-2">
-                <div class="grid grid-cols-8 gap-1">
-                    <button
-                        v-for="emoji in palette"
-                        :key="emoji"
-                        type="button"
-                        class="rounded p-1 text-lg hover:bg-muted"
-                        @click="pick(emoji)"
-                    >
-                        {{ emoji }}
-                    </button>
-                </div>
+        <EmojiPicker v-if="canReact" @pick="pick">
+            <button
+                type="button"
+                class="flex h-6 items-center rounded-full border px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                :title="t('chat.add_reaction')"
+            >
+                <SmilePlus class="size-3.5" />
+                <span class="sr-only">{{ t('chat.add_reaction') }}</span>
+            </button>
+            <template #footer="{ pick: choose }">
                 <form
                     class="mt-2"
-                    @submit.prevent="custom.trim() && pick(custom.trim())"
+                    @submit.prevent="custom.trim() && choose(custom.trim())"
                 >
                     <input
                         v-model="custom"
-                        maxlength="16"
-                        class="h-8 w-full rounded-md border bg-transparent px-2 text-sm"
-                        :placeholder="t('chat.add_reaction')"
-                        :aria-label="t('chat.add_reaction')"
-                        @keydown.stop
+                        maxlength="34"
+                        class="h-8 w-full rounded-md border bg-transparent px-2 text-base md:text-sm"
+                        :placeholder="t('chat.other_emoji')"
+                        :aria-label="t('chat.other_emoji')"
                     />
                 </form>
-            </DropdownMenuContent>
-        </DropdownMenu>
+            </template>
+        </EmojiPicker>
     </div>
 </template>

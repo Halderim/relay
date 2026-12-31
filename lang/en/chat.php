@@ -79,6 +79,8 @@ return [
     'insert_emoji' => 'Insert emoji',
     'search_custom_emojis' => 'Search Custom Emojis',
     'no_custom_emoji_found' => 'No Custom Emoji of that name',
+    'no_such_custom_emoji' => 'This Custom Emoji doesn\'t exist any more.',
+    'other_emoji' => 'Any other emoji',
     'unread' => 'Unread Messages',
     'unread_mentions' => ':count unread Mentions',
     'new_messages' => 'New',

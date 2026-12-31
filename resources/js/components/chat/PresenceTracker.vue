@@ -5,7 +5,8 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { usePresence } from '@/composables/usePresence';
 import { addEmojis } from '@/lib/customEmojis';
 import { ensureEcho } from '@/lib/echo';
-import type { CustomEmoji } from '@/types';
+import { dropReactions } from '@/lib/messageUpdates';
+import type { CustomEmoji, Message } from '@/types';
 
 /**
  * Joins the Instance-wide presence channel and tells the others when this
@@ -98,13 +99,20 @@ onMounted(() => {
                     addEmojis(current ?? [], emojis),
             ),
         )
-        .listen('.emojis.deleted', ({ name }: { name: string }) =>
+        .listen('.emojis.deleted', ({ name }: { name: string }) => {
             router.replaceProp(
                 'customEmojis',
                 (current: CustomEmoji[] | null) =>
                     (current ?? []).filter((emoji) => emoji.name !== name),
-            ),
-        )
+            );
+
+            // Its Reactions went with it; only conversations have Messages.
+            if (page.props.messages) {
+                router.replaceProp('messages.data', (messages: Message[]) =>
+                    dropReactions(messages, `:${name}:`),
+                );
+            }
+        })
         // Reverb adds the sender's authenticated user id to client events on
         // presence channels, so a client can only change its own status.
         .listenForWhisper(

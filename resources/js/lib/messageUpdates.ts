@@ -103,6 +103,20 @@ export function updateReactions(
     );
 }
 
+/** Without the Reactions of a deleted Custom Emoji, given as :name:. */
+export function dropReactions(messages: Message[], emoji: string): Message[] {
+    return messages.map((message) =>
+        message.reactions.some((group) => group.emoji === emoji)
+            ? {
+                  ...message,
+                  reactions: message.reactions.filter(
+                      (group) => group.emoji !== emoji,
+                  ),
+              }
+            : message,
+    );
+}
+
 /** The same shortening as the server's Reply excerpt (200 characters). */
 export function excerpt(body: string): string {
     const characters = Array.from(body);

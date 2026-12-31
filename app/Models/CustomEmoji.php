@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -24,7 +25,20 @@ class CustomEmoji extends Model
 {
     public const NAME_PATTERN = '/^[a-z0-9_]{2,32}$/D';
 
+    /** How a Reaction names one. */
+    public const REACTION_PATTERN = '/^:[a-z0-9_]{2,32}:$/D';
+
     protected $table = 'custom_emojis';
+
+    /**
+     * Members' Reactions with it.
+     *
+     * @return Builder<Reaction>
+     */
+    public function reactions(): Builder
+    {
+        return Reaction::query()->where('emoji', ":{$this->name}:");
+    }
 
     /**
      * Relative, so it works under any host, and different for every file, so it

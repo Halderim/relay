@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { CustomEmoji } from '@/types';
 
-/** Size it by height; the width follows the image's proportions before it loads. */
-defineProps<{ emoji: CustomEmoji }>();
+defineProps<{
+    emoji: CustomEmoji;
+    /** As large as the Unicode emojis of Reactions. */
+    small?: boolean;
+}>();
 </script>
 
 <template>
@@ -14,6 +17,7 @@ defineProps<{ emoji: CustomEmoji }>();
         />
         <img
             class="custom-emoji"
+            :class="{ 'custom-emoji-small': small }"
             :src="emoji.url"
             :alt="`:${emoji.name}:`"
             :title="`:${emoji.name}:`"

@@ -243,6 +243,10 @@
         @apply h-8 max-w-48;
     }
 
+    .custom-emoji.custom-emoji-small {
+        @apply h-4 max-w-24;
+    }
+
     .message-body .mention {
         @apply rounded bg-primary/10 px-0.5 font-medium text-primary;
     }

@@ -75,10 +75,16 @@ class CustomEmojis
         return CustomEmoji::query()->max('id').'-'.CustomEmoji::query()->count();
     }
 
+    /**
+     * Also deletes the Reactions with it. Messages keep its name as text.
+     */
     public function delete(CustomEmoji $emoji): bool
     {
         DB::transaction(function () use ($emoji): void {
+            // The entry goes first: that waits for Reactions being added with it
+            // (ReactionController), and later ones find it gone.
             $emoji->delete();
+            $emoji->reactions()->delete();
 
             DB::afterCommit(function () use ($emoji): void {
                 LiveUpdates::send(new CustomEmojiDeleted($emoji->name));
