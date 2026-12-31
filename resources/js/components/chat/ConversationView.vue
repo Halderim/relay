@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { InfiniteScroll, router, usePage } from '@inertiajs/vue3';
 import { Users } from '@lucide/vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
 import {
@@ -15,6 +15,7 @@ import {
 import MessageComposer from '@/components/chat/MessageComposer.vue';
 import TypingIndicator from '@/components/chat/TypingIndicator.vue';
 import MessageItem from '@/components/chat/MessageItem.vue';
+import { useNewestInView } from '@/composables/useNewestInView';
 import { useTranslations } from '@/composables/useTranslations';
 import type { ConversationRef } from '@/lib/conversation';
 import { conversationKey } from '@/lib/conversation';
@@ -159,6 +160,8 @@ const history = computed(() => {
         .reverse();
 });
 
+const { showNewest } = useNewestInView(!props.focusId);
+
 /**
  * Where a conversation opens: at the newest Message, or at the one a search
  * result points to.
@@ -169,7 +172,7 @@ function showStart(): void {
             .getElementById(`message-${props.focusId}`)
             ?.scrollIntoView({ block: 'center' });
     } else {
-        window.scrollTo({ top: document.documentElement.scrollHeight });
+        showNewest();
     }
 }
 
@@ -194,11 +197,6 @@ onMounted(() => {
     target?.classList.add('bg-primary/10');
     window.setTimeout(() => target?.classList.remove('bg-primary/10'), 2500);
 });
-
-async function scrollToNewest(): Promise<void> {
-    await nextTick();
-    window.scrollTo({ top: document.documentElement.scrollHeight });
-}
 </script>
 
 <template>
@@ -332,7 +330,7 @@ async function scrollToNewest(): Promise<void> {
                     :reply-to="replyTo"
                     :can-attach="canAttach"
                     :attachment-rules="attachmentRules"
-                    @posted="scrollToNewest"
+                    @posted="showNewest"
                     @cancel-reply="replyTo = null"
                 />
                 <p
