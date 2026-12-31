@@ -4,6 +4,7 @@ import { Users } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 import {
     Sheet,
     SheetContent,
@@ -24,6 +25,7 @@ import {
     replaceMessage,
     setReactions,
 } from '@/lib/messageUpdates';
+import { scrollToMessage } from '@/lib/scrollToMessage';
 import type {
     AttachmentRules,
     ListedMember,
@@ -32,9 +34,9 @@ import type {
 } from '@/types';
 
 /**
- * The body of a Channel or Direct Conversation page: history with older pages
- * loaded on scroll, live updates, the typing line, the composer and the member
- * list. The page puts its own title and actions into the header slot.
+ * A Channel or Direct Conversation page: its bar, which stays in view, history
+ * with older pages loaded on scroll, live updates, the typing line, the composer
+ * and the member list. The page puts its own title and actions into the bar's slots.
  */
 const props = defineProps<{
     conversation: ConversationRef;
@@ -168,9 +170,7 @@ const { showNewest } = useNewestInView(!props.focusId);
  */
 function showStart(): void {
     if (props.focusId) {
-        document
-            .getElementById(`message-${props.focusId}`)
-            ?.scrollIntoView({ block: 'center' });
+        scrollToMessage(props.focusId);
     } else {
         showNewest();
     }
@@ -202,11 +202,16 @@ onMounted(() => {
 <template>
     <div class="flex flex-1">
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex items-center gap-2 border-b px-4 py-3 text-sm">
+            <header
+                class="top-bar box-content flex h-12 items-center gap-2 border-b px-4 text-sm max-md:gap-0 max-md:px-2"
+            >
+                <SidebarTrigger
+                    class="-ml-1 max-md:mr-1 max-md:ml-0 max-md:size-10"
+                />
                 <slot name="header" />
                 <button
                     type="button"
-                    class="ml-auto hidden text-muted-foreground hover:text-foreground lg:block"
+                    class="ml-auto bar-button max-lg:hidden"
                     :class="{ 'text-foreground': showMembers }"
                     :title="
                         showMembers
@@ -224,7 +229,7 @@ onMounted(() => {
                     <SheetTrigger as-child>
                         <button
                             type="button"
-                            class="-m-2 ml-auto p-2 text-muted-foreground hover:text-foreground lg:hidden"
+                            class="ml-auto bar-button lg:hidden"
                             :title="t('chat.show_members')"
                         >
                             <Users class="size-4" />

@@ -10,6 +10,7 @@ import ReactionBar from '@/components/chat/ReactionBar.vue';
 import { useBlocked } from '@/composables/useBlocked';
 import { useTranslations } from '@/composables/useTranslations';
 import { conversationRoutes } from '@/lib/conversation';
+import { scrollToMessage } from '@/lib/scrollToMessage';
 import type { ConversationRef } from '@/lib/conversation';
 import type { Message, ReactionGroup } from '@/types';
 
@@ -169,11 +170,8 @@ async function toggleReaction(emoji: string, reacted: boolean): Promise<void> {
 }
 
 function jumpToOriginal(): void {
-    const original = document.getElementById(
-        `message-${props.message.reply_to?.id}`,
-    );
+    const original = scrollToMessage(props.message.reply_to?.id, 'smooth');
 
-    original?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     original?.classList.add('bg-primary/10');
     window.setTimeout(() => original?.classList.remove('bg-primary/10'), 1500);
 }
@@ -186,7 +184,7 @@ const actionClass =
     <div
         v-if="hidden && !revealed"
         :id="`message-${message.id}`"
-        class="flex items-center gap-2 px-4 py-1 text-xs text-muted-foreground italic"
+        class="flex below-top-bar items-center gap-2 px-4 py-1 text-xs text-muted-foreground italic"
     >
         {{ t('blocking.hidden_message') }}
         <button
@@ -200,7 +198,7 @@ const actionClass =
     <article
         v-else
         :id="`message-${message.id}`"
-        class="group relative px-4 py-1.5 transition-colors outline-none focus-within:bg-muted/40 hover:bg-muted/40"
+        class="group relative below-top-bar px-4 py-1.5 transition-colors outline-none focus-within:bg-muted/40 hover:bg-muted/40"
         tabindex="-1"
         :class="{
             'border-l-2 border-amber-500 bg-amber-500/10 hover:bg-amber-500/15':

@@ -61,6 +61,28 @@
 }
 
 /*
+  The bar with the sidebar trigger, at the top of every page of the app layout.
+  It stays in view, clear of the status bar when installed on a phone, above
+  the page and below drawers, menus and dialogs (z-50).
+*/
+@utility top-bar {
+    @apply sticky top-0 z-10 bg-background pt-[env(safe-area-inset-top)] md:rounded-t-xl;
+}
+
+/*
+  For what is scrolled to, by a link or a script: it stops below the bar. Not
+  scroll-padding on the page, which makes focusing a button in the bar scroll.
+*/
+@utility below-top-bar {
+    scroll-margin-top: calc(4rem + env(safe-area-inset-top));
+}
+
+/* An icon in that bar, with room for a finger on a phone. */
+@utility bar-button {
+    @apply flex size-7 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground max-md:size-10;
+}
+
+/*
   The default border color has changed to `currentColor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
   looks the same as it did with Tailwind CSS v3.

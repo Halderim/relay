@@ -13,6 +13,9 @@ import type {
     ModerationRights,
 } from '@/types';
 
+// ConversationView's bar holds the sidebar trigger.
+defineOptions({ layout: { ownBar: true } });
+
 defineProps<{
     conversation: ConversationRef;
     channel: Channel;
@@ -68,7 +71,7 @@ const { t } = useTranslations();
             <Link
                 v-if="canManage"
                 :href="ChannelController.settings(channel.id)"
-                class="text-muted-foreground hover:text-foreground"
+                class="bar-button"
                 :title="t('chat.channel_settings')"
             >
                 <Settings class="size-4" />
