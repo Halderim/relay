@@ -11,6 +11,7 @@ import {
 import { computed, nextTick, ref, watch } from 'vue';
 import EmojiPicker from '@/components/chat/EmojiPicker.vue';
 import EmojiSuggestions from '@/components/chat/EmojiSuggestions.vue';
+import FormattingHelp from '@/components/chat/FormattingHelp.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { useEmojiInput } from '@/composables/useEmojiInput';
@@ -350,11 +351,28 @@ function onKeydown(event: KeyboardEvent): void {
             :value="form.progress.percentage"
             max="100"
         />
-        <p
-            :id="`composer-hint-${conversation.type}-${conversation.id}`"
-            class="mt-1 text-xs text-muted-foreground"
+        <div
+            class="mt-1 flex items-start justify-between gap-3 text-xs text-muted-foreground"
         >
-            {{ t('chat.composer_hint') }}
-        </p>
+            <p :id="`composer-hint-${conversation.type}-${conversation.id}`">
+                {{ t('chat.composer_hint') }}
+            </p>
+            <FormattingHelp
+                @close-focus="
+                    (event) => {
+                        event.preventDefault();
+                        textarea?.focus();
+                    }
+                "
+            >
+                <!-- The padding makes room for a finger without a taller line. -->
+                <button
+                    type="button"
+                    class="-m-2 shrink-0 rounded p-2 underline-offset-2 hover:text-foreground hover:underline"
+                >
+                    {{ t('chat.formatting.button') }}
+                </button>
+            </FormattingHelp>
+        </div>
     </form>
 </template>

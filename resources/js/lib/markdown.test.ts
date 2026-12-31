@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vite-plus/test';
 import { renderMessage } from '@/lib/markdown';
+import mentions from '../../../tests/Fixtures/mentions.json';
 
 describe('renderMessage', () => {
     it('renders the inline formatting of the subset', () => {
@@ -62,20 +63,103 @@ describe('renderMessage', () => {
         expect(html).toContain('&lt;script&gt;');
     });
 
-    it('never renders images or headings', () => {
+    it('never renders images', () => {
         const html = renderMessage(
             '# Title\n\n![cat](https://example.com/cat.png)',
         );
 
-        expect(html).not.toContain('<h1');
         expect(html).not.toContain('<img');
-        expect(html).toContain('# Title');
     });
 
-    it('leaves out other Markdown such as lists, tables and rules', () => {
-        const html = renderMessage('- item\n\n---\n\n| a |\n| - |\n| b |');
+    it('renders lists, nested and with the number they start with', () => {
+        expect(renderMessage('- a\n- b\n  1. c\n  2. d')).toBe(
+            '<ul>\n<li>a</li>\n<li>b\n<ol>\n<li>c</li>\n<li>d</li>\n</ol>\n</li>\n</ul>\n',
+        );
+        expect(renderMessage('3. c\n4. d')).toContain('<ol start="3">');
+    });
 
-        expect(html).not.toMatch(/<(ul|li|hr|table)/);
+    it('renders very deep lists to the end', () => {
+        const deep = Array.from(
+            { length: 30 },
+            (_, i) => `${'  '.repeat(i)}- x${i}`,
+        ).join('\n');
+
+        expect(renderMessage(deep)).toContain('x29');
+    });
+
+    it('renders headings of three levels, outside the outline of the page', () => {
+        const html = renderMessage('# one\ntext\n## two ##\n### **three**');
+
+        expect(html).toBe(
+            '<p class="heading heading-1">one</p>\n<p>text</p>\n<p class="heading heading-2">two</p>\n<p class="heading heading-3"><strong>three</strong></p>\n',
+        );
+    });
+
+    it.each(['#### four', '#general', '#', '##  ', '# #', '\\# x'])(
+        'leaves %s as text',
+        (body) => {
+            const html = renderMessage(body);
+
+            expect(html).not.toContain('heading');
+            expect(html).toContain('#');
+        },
+    );
+
+    it.each(['---', '***', '___'])('renders %s as a rule', (rule) => {
+        expect(renderMessage(`above\n${rule}\nbelow`)).toBe(
+            '<p>above</p>\n<hr>\n<p>below</p>\n',
+        );
+    });
+
+    it('renders tables with the alignment of their columns', () => {
+        const html = renderMessage(
+            '| a | b | c |\n| - | :-: | --: |\n| 1 | **2** | <i>3</i> |',
+        );
+
+        expect(html).toContain('<div class="table-scroll"><table>');
+        expect(html).toContain(
+            '<th>a</th>\n<th align="center">b</th>\n<th align="right">c</th>',
+        );
+        expect(html).toContain('<td align="center"><strong>2</strong></td>');
+        expect(html).toContain('&lt;i&gt;3&lt;/i&gt;');
+        expect(html).not.toContain('style');
+    });
+
+    it('takes every pipe in a table as a new cell, unless it is escaped', () => {
+        const table = (cell: string) =>
+            renderMessage(`| a |\n| - |\n| ${cell} |`);
+
+        expect(table('||x||')).not.toContain('spoiler');
+        expect(table('\\|\\|x\\|\\|')).toContain('class="spoiler"');
+    });
+
+    it('renders inline formatting inside the blocks', () => {
+        const inline = '@ada https://example.com ||x|| `c`';
+
+        for (const body of [
+            `- ${inline}`,
+            `## ${inline}`,
+            `| a |\n| - |\n| ${inline.replaceAll('|', '\\|')} |`,
+        ]) {
+            const html = renderMessage(body);
+
+            expect(html).toContain('class="mention"');
+            expect(html).toContain('<a href="https://example.com"');
+            expect(html).toContain('class="spoiler"');
+            expect(html).toContain('<code>c</code>');
+        }
+    });
+
+    // MentionsTest.php checks that the server notifies the same names.
+    it.each(mentions)('highlights the names in $name', ({ body, names }) => {
+        const container = document.createElement('div');
+        container.innerHTML = renderMessage(body);
+
+        expect(
+            [...container.querySelectorAll('.mention')].map((mention) =>
+                mention.textContent?.slice(1).toLowerCase(),
+            ),
+        ).toEqual(names);
     });
 
     it('refuses script links', () => {
@@ -174,6 +258,15 @@ describe('renderMessage', () => {
                     /<img/g,
                 ),
             ).toHaveLength(5);
+        });
+
+        it('shows them in lists, headings and tables', () => {
+            const html = render(
+                '# :wave:\n- :wave:\n\n| :wave: |\n| :---: |\n| :wave: |',
+            );
+
+            expect(html.match(/<img/g)).toHaveLength(4);
+            expect(html).toContain('<th align="center">');
         });
 
         it.each([

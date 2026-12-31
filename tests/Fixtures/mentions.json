@@ -1,0 +1,152 @@
+[
+    {
+        "name": "a name",
+        "body": "hi @ada",
+        "names": ["ada"]
+    },
+    {
+        "name": "case and punctuation",
+        "body": "@Ada, @BOB!",
+        "names": ["ada", "bob"]
+    },
+    {
+        "name": "hyphens, but not at the end",
+        "body": "ping @event-team- now",
+        "names": ["event-team"]
+    },
+    {
+        "name": "an email address",
+        "body": "mail ada@example.com",
+        "names": []
+    },
+    {
+        "name": "two at signs",
+        "body": "@@ada",
+        "names": []
+    },
+    {
+        "name": "next to formatting",
+        "body": "**@ada** ~~@bob~~ ||@eve|| foo**@dan**",
+        "names": ["ada", "bob", "eve", "dan"]
+    },
+    {
+        "name": "inline code",
+        "body": "use `@ada` and ``@bob ` @eve``, @dan",
+        "names": ["dan"]
+    },
+    {
+        "name": "a lone backtick",
+        "body": "it`s @ada",
+        "names": ["ada"]
+    },
+    {
+        "name": "a backslash before it",
+        "body": "\\@ada @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "an address",
+        "body": "https://example.com/@ada https://example.com/?u=@bob @eve",
+        "names": ["eve"]
+    },
+    {
+        "name": "an address in brackets",
+        "body": "(https://example.com/a_(b)/@ada) @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "a link",
+        "body": "[@ada](https://example.com/?u=@bob) <https://example.com/?u=@eve>",
+        "names": ["ada"]
+    },
+    {
+        "name": "what looks like a link definition",
+        "body": "[@ada]: hello",
+        "names": ["ada"]
+    },
+    {
+        "name": "fenced code",
+        "body": "```\n@ada\n```\nand @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "fenced code that never ends",
+        "body": "@bob\n```\n@ada\n\n@eve",
+        "names": ["bob"]
+    },
+    {
+        "name": "a fence closed by a longer one",
+        "body": "```\n@ada\n````\n@bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "tildes in a fence of backticks",
+        "body": "```\n~~~\n@ada\n```\n@bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "fenced code in a list",
+        "body": "- one\n\n  ```\n  @ada\n  ```\n- @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "fenced code right after the bullet",
+        "body": "1. ```\n   @ada\n   ```\n2. @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "fenced code in a nested list",
+        "body": "- a\n  - b\n    ```\n    @ada\n    ```\n    @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "a list item that ends its fence",
+        "body": "- ```\n  @ada\n@bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "fenced code in a quote",
+        "body": "> ```\n> @ada\n> ```\n> @bob",
+        "names": ["bob"]
+    },
+    {
+        "name": "a deeply indented fence, which is none",
+        "body": "a\n\n    ```\n    @ada",
+        "names": ["ada"]
+    },
+    {
+        "name": "lists",
+        "body": "- @ada\n- x\n  1. @bob",
+        "names": ["ada", "bob"]
+    },
+    {
+        "name": "headings",
+        "body": "# @ada\n### @bob ###\n#### @eve",
+        "names": ["ada", "bob", "eve"]
+    },
+    {
+        "name": "a table",
+        "body": "| @ada | b |\n| :-- | --: |\n| `@eve` | **@bob** |",
+        "names": ["ada", "bob"]
+    },
+    {
+        "name": "backticks in different cells",
+        "body": "| a | b |\n| - | - |\n| ` @ada | ` @bob |",
+        "names": ["ada", "bob"]
+    },
+    {
+        "name": "a pipe in code in a table",
+        "body": "| a | b |\n| - | - |\n| `x \\| @ada` | @bob |",
+        "names": ["bob"]
+    },
+    {
+        "name": "backticks on both sides of a rule",
+        "body": "` a\n\n---\n\n@ada `",
+        "names": ["ada"]
+    },
+    {
+        "name": "backticks around an underline",
+        "body": "` a\n===\n@ada `",
+        "names": []
+    }
+]

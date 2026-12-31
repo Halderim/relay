@@ -216,6 +216,58 @@
         @apply my-1 border-l-4 border-muted-foreground/30 pl-3;
     }
 
+    .message-body ul,
+    .message-body ol {
+        @apply my-1 pl-6;
+    }
+
+    .message-body ul {
+        @apply list-disc;
+    }
+
+    .message-body ol {
+        @apply list-decimal;
+    }
+
+    .message-body li > ul,
+    .message-body li > ol {
+        @apply my-0;
+    }
+
+    .message-body .heading {
+        @apply mt-2 mb-1 font-semibold first:mt-0;
+    }
+
+    .message-body .heading-1 {
+        @apply text-xl leading-snug;
+    }
+
+    .message-body .heading-2 {
+        @apply text-base leading-snug;
+    }
+
+    .message-body hr {
+        @apply my-2 border-muted-foreground/30;
+    }
+
+    /* Scrolls by itself, like a code block, so that the page doesn't. */
+    .message-body .table-scroll {
+        @apply my-1 overflow-x-auto;
+    }
+
+    .message-body th,
+    .message-body td {
+        @apply min-w-16 border border-muted-foreground/30 px-2 py-1 align-top;
+    }
+
+    .message-body th {
+        @apply bg-muted font-semibold;
+    }
+
+    .message-body th:not([align]) {
+        @apply text-left;
+    }
+
     /* Hidden until clicked; the text keeps its size so the layout doesn't jump. */
     .message-body .spoiler {
         @apply cursor-pointer rounded bg-foreground/80 text-transparent transition-colors select-none;
