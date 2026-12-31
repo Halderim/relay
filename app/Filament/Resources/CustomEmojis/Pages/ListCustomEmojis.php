@@ -24,6 +24,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use LogicException;
 
 class ListCustomEmojis extends ListRecords
 {
@@ -112,7 +113,7 @@ class ListCustomEmojis extends ListRecords
                     ->autocomplete(false)
                     ->required(),
             ])
-            ->itemLabel(fn (array $state, Get $get): ?string => ($this->files($get)[$state['file'] ?? ''] ?? null)?->getClientOriginalName())
+            ->itemLabel(fn (array $state): ?string => ($this->files()[$state['file'] ?? ''] ?? null)?->getClientOriginalName())
             ->addable(false)
             ->reorderable(false)
             ->defaultItems(0)
@@ -127,7 +128,7 @@ class ListCustomEmojis extends ListRecords
     {
         $typed = collect((array) $get('emojis'))->pluck('name', 'file');
 
-        $set('emojis', collect($this->files($get))
+        $set('emojis', collect($this->files())
             ->map(fn (TemporaryUploadedFile $file, string $key): array => [
                 'file' => $key,
                 'name' => $typed->get($key) ?? CustomEmojis::suggestName($file->getClientOriginalName()),
@@ -140,14 +141,19 @@ class ListCustomEmojis extends ListRecords
      */
     private function add(array $data, CustomEmojis $emojis): void
     {
-        $files = (array) $data['files'];
+        $files = $this->files();
         $uploads = [];
 
         foreach ((array) $data['emojis'] as $row) {
             // The rows come from the browser: each names one of the files just uploaded.
-            if (($files[$row['file']] ?? null) instanceof TemporaryUploadedFile) {
+            if (isset($files[$row['file']])) {
                 $uploads[(string) $row['file']] = ['name' => (string) $row['name'], 'file' => $files[$row['file']]];
             }
+        }
+
+        // Never report success for files that got lost on the way.
+        if (count($uploads) !== count((array) $data['emojis'])) {
+            throw new LogicException('The names don\'t match the uploaded files.');
         }
 
         try {
@@ -163,12 +169,15 @@ class ListCustomEmojis extends ListRecords
     }
 
     /**
+     * The files by the keys the rows refer to them by, which Filament's own ways
+     * to read the field leave out.
+     *
      * @return array<string, TemporaryUploadedFile>
      */
-    private function files(Get $get): array
+    private function files(): array
     {
         return array_filter(
-            (array) ($get('files') ?? $get('../../files')),
+            (array) data_get($this->getMountedActionSchema()?->getRawState(), 'files'),
             fn (mixed $file): bool => $file instanceof TemporaryUploadedFile,
         );
     }
