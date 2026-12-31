@@ -10,10 +10,12 @@ import type { BreadcrumbItem } from '@/types';
 
 type Props = {
     breadcrumbs?: BreadcrumbItem[];
+    ownBar?: boolean;
 };
 
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
+    ownBar: false,
 });
 </script>
 
@@ -27,7 +29,7 @@ withDefaults(defineProps<Props>(), {
         <PresenceTracker />
         <AppSidebar />
         <AppContent variant="sidebar" class="min-w-0 overflow-x-clip">
-            <AppSidebarHeader :breadcrumbs="breadcrumbs" />
+            <AppSidebarHeader v-if="!ownBar" :breadcrumbs="breadcrumbs" />
             <slot />
         </AppContent>
         <Toaster />
