@@ -92,6 +92,8 @@ return [
     'attachment' => 'Attachment',
     'attachments' => 'Attachments',
     'attach_files' => 'Attach files',
+    'drop_files' => 'Drop files here to attach them to your message',
+    'cannot_attach' => 'You can\'t attach files here',
     'remove_attachment' => 'Remove :name',
     'attachment_storage_failed' => 'The files couldn\'t be stored. Please try again later.',
     'attachment_too_large' => ':name is larger than :size.',
