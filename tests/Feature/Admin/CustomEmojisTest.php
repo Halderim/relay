@@ -86,6 +86,19 @@ test('several files are uploaded at once, with names suggested from the file nam
     expect(CustomEmoji::query()->orderBy('id')->pluck('name')->all())->toBe(['party_parrot', 'grosse_2', 'spinning']);
 });
 
+// The browser gives each file a random key, unlike a list of files in a test.
+test('files with the keys of a browser are matched with their names', function () {
+    $page = Livewire::test(ListCustomEmojis::class)
+        ->mountAction('upload')
+        ->set('mountedActions.0.data.files.a3bccec9-a2e0-4e30-b293-34eb0bd740b3', emojiPng('First.png', 40, 20))
+        ->set('mountedActions.0.data.files.7fe98b9c-ba53-418a-b9a9-8b12d33c9a58', emojiPng('Second.png', 20, 40))
+        ->goToNextWizardStep();
+
+    $page->callMountedAction()->assertHasNoFormErrors();
+
+    expect(CustomEmoji::query()->orderBy('id')->pluck('width', 'name')->all())->toBe(['first' => 40, 'second' => 20]);
+});
+
 test('one bad name saves nothing and is shown in its row', function (string $name) {
     customEmoji('taken');
     $page = chooseEmojiFiles([emojiPng('good.png'), emojiPng('bad.png')]);
