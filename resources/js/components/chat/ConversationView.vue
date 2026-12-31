@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { InfiniteScroll, router, usePage } from '@inertiajs/vue3';
 import { Users } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -16,6 +16,7 @@ import {
 import MessageComposer from '@/components/chat/MessageComposer.vue';
 import TypingIndicator from '@/components/chat/TypingIndicator.vue';
 import MessageItem from '@/components/chat/MessageItem.vue';
+import { useFileDrop } from '@/composables/useFileDrop';
 import { useNewestInView } from '@/composables/useNewestInView';
 import { useTranslations } from '@/composables/useTranslations';
 import type { ConversationRef } from '@/lib/conversation';
@@ -162,6 +163,13 @@ const history = computed(() => {
         .reverse();
 });
 
+const composer = useTemplateRef('composer');
+const acceptsFiles = computed(() => props.canPost && props.canAttach);
+const { dragging } = useFileDrop({
+    accepts: () => acceptsFiles.value,
+    onFiles: (files) => composer.value?.attach(files),
+});
+
 const { showNewest } = useNewestInView(!props.focusId);
 
 /**
@@ -201,7 +209,7 @@ onMounted(() => {
 
 <template>
     <div class="flex flex-1">
-        <div class="flex min-w-0 flex-1 flex-col">
+        <div class="relative flex min-w-0 flex-1 flex-col">
             <header
                 class="top-bar box-content flex h-12 items-center gap-2 border-b px-4 text-sm max-md:gap-0 max-md:px-2"
             >
@@ -329,6 +337,7 @@ onMounted(() => {
                 <TypingIndicator :key="key" :conversation="conversation" />
                 <MessageComposer
                     v-if="canPost"
+                    ref="composer"
                     :key="key"
                     :conversation="conversation"
                     :placeholder="placeholder"
@@ -344,6 +353,32 @@ onMounted(() => {
                 >
                     {{ composerNotice }}
                 </p>
+            </div>
+
+            <!-- Over the Messages and the composer, as far as they are in view. -->
+            <div
+                v-if="dragging"
+                class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                data-test="file-drop"
+            >
+                <div
+                    class="sticky top-12 flex h-[calc(100svh-3rem)] max-h-full items-center justify-center bg-background/80 p-4"
+                >
+                    <p
+                        class="rounded-lg border-2 border-dashed bg-background px-6 py-4 text-center text-sm font-medium"
+                        :class="
+                            acceptsFiles
+                                ? 'border-primary'
+                                : 'text-muted-foreground'
+                        "
+                    >
+                        {{
+                            acceptsFiles
+                                ? t('chat.drop_files')
+                                : t('chat.cannot_attach')
+                        }}
+                    </p>
+                </div>
             </div>
         </div>
         <MemberList

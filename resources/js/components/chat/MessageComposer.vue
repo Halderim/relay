@@ -49,7 +49,6 @@ const { suggestions, active: activeSuggestion } = emojiInput;
 const fileInput = ref<HTMLInputElement | null>(null);
 /** Files refused before upload, and why. */
 const fileErrors = ref<string[]>([]);
-const dragging = ref(false);
 
 const accept = computed(() =>
     (props.attachmentRules?.types ?? []).map((type) => `.${type}`).join(','),
@@ -128,10 +127,13 @@ function onPaste(event: ClipboardEvent): void {
     }
 }
 
-function onDrop(event: DragEvent): void {
-    dragging.value = false;
-    addFiles([...(event.dataTransfer?.files ?? [])]);
+/** Files dropped anywhere in the window; the Member goes on writing here. */
+function attach(files: File[]): void {
+    addFiles(files);
+    textarea.value?.focus();
 }
+
+defineExpose({ attach });
 
 watch(
     () => props.replyTo,
@@ -193,13 +195,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-    <form
-        class="border-t px-4 py-3"
-        @submit.prevent="send"
-        @dragover.prevent="dragging = !!canAttach"
-        @dragleave.self="dragging = false"
-        @drop.prevent="onDrop"
-    >
+    <form class="border-t px-4 py-3" @submit.prevent="send">
         <div
             v-if="replyTo"
             class="mb-2 flex items-center gap-2 text-xs text-muted-foreground"
@@ -254,7 +250,6 @@ function onKeydown(event: KeyboardEvent): void {
         >
             <div
                 class="flex items-end gap-2 rounded-lg border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring/50"
-                :class="{ 'ring-2 ring-ring/50': dragging }"
             >
                 <template v-if="canAttach">
                     <input

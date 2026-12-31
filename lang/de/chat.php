@@ -92,6 +92,8 @@ return [
     'attachment' => 'Anhang',
     'attachments' => 'Anhänge',
     'attach_files' => 'Dateien anhängen',
+    'drop_files' => 'Dateien hier ablegen, um sie an deine Nachricht anzuhängen',
+    'cannot_attach' => 'Du kannst hier keine Dateien anhängen',
     'remove_attachment' => ':name entfernen',
     'attachment_storage_failed' => 'Die Dateien konnten nicht gespeichert werden. Bitte versuch es später noch einmal.',
     'attachment_too_large' => ':name ist größer als :size.',
