@@ -42,6 +42,8 @@ enum Setting: string
     case AvatarMaxSize = 'avatar_max_size';
     case ReactionMaxEmoji = 'reaction_max_emoji';
     case DataExportRetentionDays = 'data_export_retention_days';
+    case CustomEmojiMaxSize = 'custom_emoji_max_size';
+    case CustomEmojiMaxCount = 'custom_emoji_max_count';
 
     /**
      * The value returned while the Setting has never been written.
@@ -79,6 +81,10 @@ enum Setting: string
             self::ReactionMaxEmoji => 20,
             // A finished data export is offered this long, then erased (ADR 0004).
             self::DataExportRetentionDays => 7,
+            // Kilobytes per file: opening the picker loads them all.
+            self::CustomEmojiMaxSize => 512,
+            // Custom Emojis on the Instance.
+            self::CustomEmojiMaxCount => 200,
             // File extensions, lowercase.
             self::AttachmentTypes => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'md', 'csv', 'zip', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'odp', 'mp3', 'mp4', 'webm'],
         };
@@ -126,6 +132,8 @@ enum Setting: string
             self::ReactionMaxEmoji => ['required', 'integer', 'between:1,100'],
             // An export holds personal data, so it isn't kept for long.
             self::DataExportRetentionDays => ['required', 'integer', 'between:1,30'],
+            self::CustomEmojiMaxSize => ['required', 'integer', 'between:16,5120'],
+            self::CustomEmojiMaxCount => ['required', 'integer', 'between:1,1000'],
         };
     }
 

@@ -29,6 +29,8 @@ return [
     'default_language' => 'Standardsprache',
     'avatar_max_size' => 'Maximale Größe beim Hochladen eines Profilbilds',
     'reaction_max_emoji' => 'Verschiedene Reaktionen pro Nachricht',
+    'custom_emoji_max_size' => 'Maximale Dateigröße eigener Emojis',
+    'custom_emoji_max_count' => 'Eigene Emojis auf der Instanz',
     'data_export_retention_days' => 'Datenexporte aufbewahren für',
     'join_request_retention_days' => 'Abgelehnte Beitrittsanfragen aufbewahren für',
     'test_mail_subject' => 'Test-E-Mail',

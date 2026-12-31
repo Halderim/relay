@@ -1,0 +1,31 @@
+<?php
+
+// Custom Emojis.
+return [
+    'custom_emoji' => 'Custom Emoji',
+    'custom_emojis' => 'Custom Emojis',
+    'image' => 'Image',
+    'name' => 'Name',
+    'added' => 'Added',
+    'upload' => 'Upload Custom Emojis',
+    'add' => 'Add',
+    'step_files' => 'Files',
+    'step_names' => 'Names',
+    'files' => 'Images',
+    'files_help' => 'PNG, WebP or GIF, also animated, up to :max KB each. Animated ones may be at most :size pixels wide and high.',
+    'names_help' => 'Members write the name between colons. It can\'t be changed later: 2 to 32 letters a to z, digits and underscores.',
+    'added_notification' => 'Custom Emojis added',
+    'none' => 'No Custom Emojis yet',
+    'none_description' => 'Upload images that every Member can use in Messages and Reactions.',
+    'delete_heading' => 'Delete :name?',
+    'delete_description' => 'Messages that use it show its name as text again. This can\'t be undone.',
+    'wrong_type' => 'Only PNG, WebP and GIF images can be used.',
+    'unreadable' => 'This image can\'t be read.',
+    'animation_too_large' => 'An animated image may be at most :max pixels wide and high.',
+    'too_large' => 'The file may be at most :max KB.',
+    'name_rule' => '2 to 32 characters: letters a to z, digits and underscores.',
+    'name_taken' => 'There already is a Custom Emoji named :name.',
+    'name_repeated' => 'The name :name is used twice here.',
+    'too_many' => 'The Instance can have at most :max Custom Emojis.',
+    'storage_failed' => 'The images couldn\'t be stored. Check the storage settings for attachments.',
+];

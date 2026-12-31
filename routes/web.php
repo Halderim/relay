@@ -7,6 +7,7 @@ use App\Http\Controllers\Chat\CategoryController;
 use App\Http\Controllers\Chat\ChannelController;
 use App\Http\Controllers\Chat\ChannelOverrideController;
 use App\Http\Controllers\Chat\ConversationController;
+use App\Http\Controllers\Chat\CustomEmojiController;
 use App\Http\Controllers\Chat\DirectConversationController;
 use App\Http\Controllers\Chat\MemberSearchController;
 use App\Http\Controllers\Chat\MessageController;
@@ -117,6 +118,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/blocked', [BlockController::class, 'index'])->name('blocked.index');
     Route::get('search', SearchController::class)->middleware('throttle:reactions')->name('search');
     Route::get('members/search', MemberSearchController::class)->middleware('throttle:reactions')->name('members.search');
+
+    // Only signed-in Members see Custom Emojis.
+    Route::get('emojis/{emoji}/{version}', [CustomEmojiController::class, 'show'])->name('emojis.show');
+    Route::get('emojis/{emoji}/{version}/still', [CustomEmojiController::class, 'still'])->name('emojis.still');
 
     // Signed and short-lived; the controller also checks that the viewer can see the Message.
     Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])

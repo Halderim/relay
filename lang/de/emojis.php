@@ -1,0 +1,31 @@
+<?php
+
+// Custom Emojis.
+return [
+    'custom_emoji' => 'Eigenes Emoji',
+    'custom_emojis' => 'Eigene Emojis',
+    'image' => 'Bild',
+    'name' => 'Name',
+    'added' => 'Hinzugefügt',
+    'upload' => 'Eigene Emojis hochladen',
+    'add' => 'Hinzufügen',
+    'step_files' => 'Dateien',
+    'step_names' => 'Namen',
+    'files' => 'Bilder',
+    'files_help' => 'PNG, WebP oder GIF, auch animiert, je bis :max KB. Animierte dürfen höchstens :size Pixel breit und hoch sein.',
+    'names_help' => 'Mitglieder schreiben den Namen zwischen Doppelpunkte. Er lässt sich später nicht ändern: 2 bis 32 Buchstaben von a bis z, Ziffern und Unterstriche.',
+    'added_notification' => 'Eigene Emojis hinzugefügt',
+    'none' => 'Noch keine eigenen Emojis',
+    'none_description' => 'Lade Bilder hoch, die alle Mitglieder in Nachrichten und Reaktionen verwenden können.',
+    'delete_heading' => ':name löschen?',
+    'delete_description' => 'Nachrichten, die es verwenden, zeigen wieder seinen Namen als Text. Das lässt sich nicht rückgängig machen.',
+    'wrong_type' => 'Nur Bilder im Format PNG, WebP oder GIF sind möglich.',
+    'unreadable' => 'Dieses Bild kann nicht gelesen werden.',
+    'animation_too_large' => 'Ein animiertes Bild darf höchstens :max Pixel breit und hoch sein.',
+    'too_large' => 'Die Datei darf höchstens :max KB groß sein.',
+    'name_rule' => '2 bis 32 Zeichen: Buchstaben von a bis z, Ziffern und Unterstriche.',
+    'name_taken' => 'Es gibt schon ein eigenes Emoji mit dem Namen :name.',
+    'name_repeated' => 'Der Name :name kommt hier doppelt vor.',
+    'too_many' => 'Die Instanz kann höchstens :max eigene Emojis haben.',
+    'storage_failed' => 'Die Bilder konnten nicht gespeichert werden. Prüfe die Speicher-Einstellungen für Anhänge.',
+];
