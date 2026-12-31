@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
-import { nextTick } from 'vue';
 import { broadcastName } from '@/lib/conversation';
 import type { ConversationRef } from '@/lib/conversation';
 import { ensureEcho } from '@/lib/echo';
@@ -31,19 +30,11 @@ if (page.props.reverb) {
     useEcho<{ message: Message }>(
         broadcastName(props.conversation),
         '.message.posted',
-        async ({ message }) => {
-            const root = document.documentElement;
-            const atNewest =
-                window.innerHeight + window.scrollY >= root.scrollHeight - 150;
-
+        ({ message }) => {
             // History is newest first; the page shows it reversed and drops duplicates,
             // such as the author's own Message arriving here and in the reload.
+            // ConversationView keeps the newest Message in view.
             router.prependToProp('messages.data', message);
-
-            if (atNewest) {
-                await nextTick();
-                window.scrollTo({ top: root.scrollHeight });
-            }
         },
     );
 
