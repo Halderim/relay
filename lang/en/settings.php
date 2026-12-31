@@ -29,6 +29,8 @@ return [
     'default_language' => 'Default language',
     'avatar_max_size' => 'Maximum avatar upload size',
     'reaction_max_emoji' => 'Different Reactions per Message',
+    'custom_emoji_max_size' => 'Maximum Custom Emoji file size',
+    'custom_emoji_max_count' => 'Custom Emojis on the Instance',
     'data_export_retention_days' => 'Keep data exports for',
     'join_request_retention_days' => 'Keep rejected Join Requests for',
     'test_mail_subject' => 'Test email',
