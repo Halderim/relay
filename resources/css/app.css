@@ -61,6 +61,28 @@
 }
 
 /*
+  The bar with the sidebar trigger, at the top of every page of the app layout.
+  It stays in view, clear of the status bar when installed on a phone, above
+  the page and below drawers, menus and dialogs (z-50).
+*/
+@utility top-bar {
+    @apply sticky top-0 z-10 bg-background pt-[env(safe-area-inset-top)] md:rounded-t-xl;
+}
+
+/*
+  For what is scrolled to, by a link or a script: it stops below the bar. Not
+  scroll-padding on the page, which makes focusing a button in the bar scroll.
+*/
+@utility below-top-bar {
+    scroll-margin-top: calc(4rem + env(safe-area-inset-top));
+}
+
+/* An icon in that bar, with room for a finger on a phone. */
+@utility bar-button {
+    @apply flex size-7 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground max-md:size-10;
+}
+
+/*
   The default border color has changed to `currentColor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
   looks the same as it did with Tailwind CSS v3.
@@ -194,6 +216,58 @@
         @apply my-1 border-l-4 border-muted-foreground/30 pl-3;
     }
 
+    .message-body ul,
+    .message-body ol {
+        @apply my-1 pl-6;
+    }
+
+    .message-body ul {
+        @apply list-disc;
+    }
+
+    .message-body ol {
+        @apply list-decimal;
+    }
+
+    .message-body li > ul,
+    .message-body li > ol {
+        @apply my-0;
+    }
+
+    .message-body .heading {
+        @apply mt-2 mb-1 font-semibold first:mt-0;
+    }
+
+    .message-body .heading-1 {
+        @apply text-xl leading-snug;
+    }
+
+    .message-body .heading-2 {
+        @apply text-base leading-snug;
+    }
+
+    .message-body hr {
+        @apply my-2 border-muted-foreground/30;
+    }
+
+    /* Scrolls by itself, like a code block, so that the page doesn't. */
+    .message-body .table-scroll {
+        @apply my-1 overflow-x-auto;
+    }
+
+    .message-body th,
+    .message-body td {
+        @apply min-w-16 border border-muted-foreground/30 px-2 py-1 align-top;
+    }
+
+    .message-body th {
+        @apply bg-muted font-semibold;
+    }
+
+    .message-body th:not([align]) {
+        @apply text-left;
+    }
+
     /* Hidden until clicked; the text keeps its size so the layout doesn't jump. */
     .message-body .spoiler {
         @apply cursor-pointer rounded bg-foreground/80 text-transparent transition-colors select-none;
@@ -209,6 +283,20 @@
 
     .message-body .spoiler.revealed * {
         @apply visible;
+    }
+
+    /* As high as a line of text, and known before the image loads. */
+    .custom-emoji {
+        @apply inline-block h-[22px] w-auto max-w-32 object-contain align-middle;
+    }
+
+    /* The only thing in its Message. */
+    .custom-emoji.custom-emoji-large {
+        @apply h-8 max-w-48;
+    }
+
+    .custom-emoji.custom-emoji-small {
+        @apply h-4 max-w-24;
     }
 
     .message-body .mention {

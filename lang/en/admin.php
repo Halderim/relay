@@ -29,6 +29,7 @@ return [
         'security' => 'Security',
         'avatars_and_reactions' => 'Avatars and Reactions',
         'reaction_max_emoji_help' => 'How many different emoji one Message can collect. Reacting with an emoji that is already there always works.',
+        'custom_emoji_max_count_help' => 'Lowering it deletes none, it only stops new ones from being added.',
         'require_admin_two_factor_help' => 'Members with Admin Panel access must set up an authenticator app before they can open the Admin Panel.',
         'idle_after_minutes_help' => 'Members without input for this long show as idle to others. Applies after their next page load.',
         'minutes' => 'minutes',

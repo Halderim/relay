@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * One Member's Unicode emoji on one Message.
+ * One Member's emoji on one Message: a Unicode emoji, or a Custom Emoji as :name:.
  *
  * @property int $id
  * @property int $message_id

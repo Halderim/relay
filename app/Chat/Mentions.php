@@ -18,26 +18,19 @@ use Illuminate\Support\Collection;
  */
 class Mentions
 {
-    public function __construct(private readonly Authorisation $authorisation) {}
+    public function __construct(
+        private readonly Authorisation $authorisation,
+        private readonly MentionMarkdown $markdown,
+    ) {}
 
     /**
-     * The lowercased names after "@" in the body, outside code.
+     * The lowercased names after "@" in the body, outside code and addresses.
      *
      * @return list<string>
      */
     public function names(string $body): array
     {
-        // Fenced code blocks first, then inline code spans.
-        $text = (string) preg_replace('/^(```|~~~).*?^\1/ms', ' ', $body);
-        $text = (string) preg_replace('/(`+).+?\1/s', ' ', $text);
-
-        // Not inside a word, so an email address doesn't Mention anyone.
-        preg_match_all('/(?<![\p{L}\p{N}_@.\/-])@([A-Za-z0-9_][A-Za-z0-9_-]{0,63})/u', $text, $matches);
-
-        return array_values(array_unique(array_map(
-            fn (string $name): string => rtrim(mb_strtolower($name), '-'),
-            $matches[1],
-        )));
+        return array_values(array_unique(array_map(mb_strtolower(...), $this->markdown->mentions($body))));
     }
 
     /**

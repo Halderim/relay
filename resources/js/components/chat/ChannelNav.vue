@@ -19,6 +19,7 @@ import { useUnread } from '@/composables/useUnread';
 import DirectNav from '@/components/chat/DirectNav.vue';
 import { search } from '@/routes';
 import NotificationPrompt from '@/components/chat/NotificationPrompt.vue';
+import SoundSwitch from '@/components/chat/SoundSwitch.vue';
 
 const page = usePage();
 const { t } = useTranslations();
@@ -123,6 +124,7 @@ const canManageChannels = computed(
     <SidebarGroup class="py-0">
         <SidebarMenu>
             <NotificationPrompt />
+            <SoundSwitch />
             <SidebarMenuItem v-if="canManageChannels">
                 <CreateCategoryDialog>
                     <SidebarMenuButton

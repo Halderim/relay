@@ -18,6 +18,9 @@ import type {
     ModerationRights,
 } from '@/types';
 
+// ConversationView's bar holds the sidebar trigger.
+defineOptions({ layout: { ownBar: true } });
+
 const props = defineProps<{
     conversation: ConversationRef;
     direct: { id: number; title: string };
@@ -108,7 +111,7 @@ if (page.props.reverb) {
             >
                 <button
                     type="button"
-                    class="text-muted-foreground hover:text-foreground"
+                    class="bar-button"
                     :title="t('chat.direct_add')"
                 >
                     <UserPlus class="size-4" />
@@ -117,7 +120,7 @@ if (page.props.reverb) {
             </PickMembersDialog>
             <button
                 type="button"
-                class="text-muted-foreground hover:text-foreground"
+                class="bar-button"
                 :title="t('chat.direct_leave')"
                 @click="leaveConversation"
             >

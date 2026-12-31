@@ -5,11 +5,16 @@ import {
     FileText,
     Paperclip,
     SendHorizontal,
+    Smile,
     X,
 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import EmojiPicker from '@/components/chat/EmojiPicker.vue';
+import EmojiSuggestions from '@/components/chat/EmojiSuggestions.vue';
+import FormattingHelp from '@/components/chat/FormattingHelp.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { useEmojiInput } from '@/composables/useEmojiInput';
 import { useTranslations } from '@/composables/useTranslations';
 import { acceptFiles, formatSize } from '@/lib/attachments';
 import { conversationRoutes } from '@/lib/conversation';
@@ -40,10 +45,11 @@ const form = useForm({
     files: [] as File[],
 });
 const textarea = ref<HTMLTextAreaElement | null>(null);
+const emojiInput = useEmojiInput(textarea);
+const { suggestions, active: activeSuggestion } = emojiInput;
 const fileInput = ref<HTMLInputElement | null>(null);
 /** Files refused before upload, and why. */
 const fileErrors = ref<string[]>([]);
-const dragging = ref(false);
 
 const accept = computed(() =>
     (props.attachmentRules?.types ?? []).map((type) => `.${type}`).join(','),
@@ -122,10 +128,13 @@ function onPaste(event: ClipboardEvent): void {
     }
 }
 
-function onDrop(event: DragEvent): void {
-    dragging.value = false;
-    addFiles([...(event.dataTransfer?.files ?? [])]);
+/** Files dropped anywhere in the window; the Member goes on writing here. */
+function attach(files: File[]): void {
+    addFiles(files);
+    textarea.value?.focus();
 }
+
+defineExpose({ attach });
 
 watch(
     () => props.replyTo,
@@ -173,6 +182,10 @@ function send(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+    if (emojiInput.onKeydown(event)) {
+        return;
+    }
+
     if (event.key === 'Escape' && props.replyTo) {
         emit('cancelReply');
     } else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -183,13 +196,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-    <form
-        class="border-t px-4 py-3"
-        @submit.prevent="send"
-        @dragover.prevent="dragging = !!canAttach"
-        @dragleave.self="dragging = false"
-        @drop.prevent="onDrop"
-    >
+    <form class="border-t px-4 py-3" @submit.prevent="send">
         <div
             v-if="replyTo"
             class="mb-2 flex items-center gap-2 text-xs text-muted-foreground"
@@ -236,60 +243,100 @@ function onKeydown(event: KeyboardEvent): void {
                 </button>
             </li>
         </ul>
-        <div
-            class="flex items-end gap-2 rounded-lg border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring/50"
-            :class="{ 'ring-2 ring-ring/50': dragging }"
+        <EmojiSuggestions
+            :id="`composer-emojis-${conversation.type}-${conversation.id}`"
+            :suggestions="suggestions"
+            :active="activeSuggestion"
+            @choose="emojiInput.choose"
         >
-            <template v-if="canAttach">
-                <input
-                    ref="fileInput"
-                    type="file"
-                    multiple
-                    class="hidden"
-                    :accept="accept"
-                    @change="onPicked"
+            <div
+                class="flex items-end gap-2 rounded-lg border bg-background px-3 py-2 focus-within:ring-2 focus-within:ring-ring/50"
+            >
+                <template v-if="canAttach">
+                    <input
+                        ref="fileInput"
+                        type="file"
+                        multiple
+                        class="hidden"
+                        :accept="accept"
+                        @change="onPicked"
+                    />
+                    <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        :title="t('chat.attach_files')"
+                        @click="fileInput?.click()"
+                    >
+                        <Paperclip />
+                        <span class="sr-only">{{
+                            t('chat.attach_files')
+                        }}</span>
+                    </Button>
+                </template>
+                <label
+                    :for="`composer-${conversation.type}-${conversation.id}`"
+                    class="sr-only"
+                    >{{ t('chat.message') }}</label
+                >
+                <textarea
+                    :id="`composer-${conversation.type}-${conversation.id}`"
+                    ref="textarea"
+                    v-model="form.body"
+                    rows="1"
+                    maxlength="4000"
+                    class="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+                    :placeholder="placeholder"
+                    :aria-describedby="`composer-hint-${conversation.type}-${conversation.id}`"
+                    :aria-controls="
+                        suggestions.length > 0
+                            ? `composer-emojis-${conversation.type}-${conversation.id}`
+                            : undefined
+                    "
+                    :aria-activedescendant="
+                        suggestions.length > 0
+                            ? `composer-emojis-${conversation.type}-${conversation.id}-${activeSuggestion}`
+                            : undefined
+                    "
+                    v-focus
+                    @keydown="onKeydown"
+                    @input="onInput"
+                    @paste="onPaste"
                 />
+                <EmojiPicker
+                    align="end"
+                    @pick="emojiInput.insert"
+                    @close-focus="
+                        (event) => {
+                            event.preventDefault();
+                            textarea?.focus();
+                        }
+                    "
+                >
+                    <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        :title="t('chat.insert_emoji')"
+                    >
+                        <Smile />
+                        <span class="sr-only">{{
+                            t('chat.insert_emoji')
+                        }}</span>
+                    </Button>
+                </EmojiPicker>
                 <Button
-                    type="button"
+                    type="submit"
                     size="icon"
                     variant="ghost"
-                    :title="t('chat.attach_files')"
-                    @click="fileInput?.click()"
+                    :disabled="form.processing || empty"
+                    :title="t('chat.send')"
                 >
-                    <Paperclip />
-                    <span class="sr-only">{{ t('chat.attach_files') }}</span>
+                    <SendHorizontal />
+                    <span class="sr-only">{{ t('chat.send') }}</span>
                 </Button>
-            </template>
-            <label
-                :for="`composer-${conversation.type}-${conversation.id}`"
-                class="sr-only"
-                >{{ t('chat.message') }}</label
-            >
-            <textarea
-                :id="`composer-${conversation.type}-${conversation.id}`"
-                ref="textarea"
-                v-model="form.body"
-                rows="1"
-                maxlength="4000"
-                class="field-sizing-content max-h-48 min-h-6 flex-1 resize-none bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
-                :placeholder="placeholder"
-                :aria-describedby="`composer-hint-${conversation.type}-${conversation.id}`"
-                v-focus
-                @keydown="onKeydown"
-                @input="onInput"
-                @paste="onPaste"
-            />
-            <Button
-                type="submit"
-                size="icon"
-                variant="ghost"
-                :disabled="form.processing || empty"
-                :title="t('chat.send')"
-            >
-                <SendHorizontal />
-                <span class="sr-only">{{ t('chat.send') }}</span>
-            </Button>
-        </div>
+            </div>
+        </EmojiSuggestions>
         <InputError class="mt-1" :message="form.errors.body" />
         <InputError class="mt-1" :message="form.errors.reply_to_id" />
         <InputError
@@ -304,11 +351,28 @@ function onKeydown(event: KeyboardEvent): void {
             :value="form.progress.percentage"
             max="100"
         />
-        <p
-            :id="`composer-hint-${conversation.type}-${conversation.id}`"
-            class="mt-1 text-xs text-muted-foreground"
+        <div
+            class="mt-1 flex items-start justify-between gap-3 text-xs text-muted-foreground"
         >
-            {{ t('chat.composer_hint') }}
-        </p>
+            <p :id="`composer-hint-${conversation.type}-${conversation.id}`">
+                {{ t('chat.composer_hint') }}
+            </p>
+            <FormattingHelp
+                @close-focus="
+                    (event) => {
+                        event.preventDefault();
+                        textarea?.focus();
+                    }
+                "
+            >
+                <!-- The padding makes room for a finger without a taller line. -->
+                <button
+                    type="button"
+                    class="-m-2 shrink-0 rounded p-2 underline-offset-2 hover:text-foreground hover:underline"
+                >
+                    {{ t('chat.formatting.button') }}
+                </button>
+            </FormattingHelp>
+        </div>
     </form>
 </template>

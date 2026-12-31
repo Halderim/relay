@@ -49,6 +49,26 @@ describe('parsing', function () {
         'double at' => ['@@ada', []],
     ]);
 
+    // markdown.test.ts checks that the client highlights the same names.
+    test('finds the names the client highlights', function (string $body, array $names) {
+        expect(app(Mentions::class)->names($body))->toBe($names);
+    })->with(function () {
+        $cases = json_decode((string) file_get_contents(__DIR__.'/../../Fixtures/mentions.json'), true, flags: JSON_THROW_ON_ERROR);
+
+        foreach ($cases as $case) {
+            yield $case['name'] => [$case['body'], $case['names']];
+        }
+    });
+
+    test('a name in code inside a list notifies nobody', function () {
+        $this->actingAs($this->bob);
+
+        post($this->channel, "- run this:\n  ```\n  @ada\n  ```");
+
+        expect(Message::query()->sole()->mentions)->toBeEmpty();
+        Event::assertNotDispatched(MemberMentioned::class);
+    });
+
     test('stores Mentions of Members when the Message is written', function () {
         $this->actingAs($this->bob);
 

@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Member;
-use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function () {
@@ -66,12 +65,17 @@ test('members can logout', function () {
 test('members are rate limited', function () {
     $member = Member::factory()->create();
 
-    RateLimiter::increment(md5('login'.implode('|', [$member->email, '127.0.0.1'])), amount: 5);
-
-    $response = $this->post(route('login.store'), [
-        'email' => $member->email,
+    $attempt = fn (string $email) => $this->post(route('login.store'), [
+        'email' => $email,
         'password' => 'wrong-password',
     ]);
 
-    $response->assertTooManyRequests();
+    foreach (range(1, 5) as $ignored) {
+        $attempt($member->email)->assertRedirect();
+    }
+
+    $attempt($member->email)->assertTooManyRequests();
+    // Another spelling of the same address has no attempts of its own.
+    $attempt(mb_strtoupper($member->email))->assertTooManyRequests();
+    $attempt('someone-else@example.com')->assertRedirect();
 });

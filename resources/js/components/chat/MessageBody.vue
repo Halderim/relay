@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useCustomEmojis } from '@/composables/useCustomEmojis';
 import { renderMessage } from '@/lib/markdown';
 
 const props = defineProps<{
@@ -9,7 +10,10 @@ const props = defineProps<{
 }>();
 
 // renderMessage sanitises its output, so v-html only ever sees the allowed subset.
-const html = computed(() => renderMessage(props.body, props.ownMentions));
+const { emojis } = useCustomEmojis();
+const html = computed(() =>
+    renderMessage(props.body, props.ownMentions, emojis.value),
+);
 
 function reveal(event: Event): void {
     const spoiler = (event.target as HTMLElement).closest('.spoiler');

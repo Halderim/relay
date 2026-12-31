@@ -105,8 +105,12 @@ A reference inside a Message to a Member or Role that notifies them.
 _Avoid_: Ping, tag
 
 **Reaction**:
-An emoji attached to a Message by a Member.
+An emoji, either a Unicode one or a Custom Emoji, attached to a Message by a Member.
 _Avoid_: Like, emote
+
+**Custom Emoji**:
+An image with a unique name that an Administrator adds to the Instance, for every Member to use in Messages and Reactions.
+_Avoid_: Emote, sticker, smiley
 
 **Attachment**:
 A file uploaded as part of a Message.

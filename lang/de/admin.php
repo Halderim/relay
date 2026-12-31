@@ -29,6 +29,7 @@ return [
         'security' => 'Sicherheit',
         'avatars_and_reactions' => 'Profilbilder und Reaktionen',
         'reaction_max_emoji_help' => 'Wie viele verschiedene Emoji eine Nachricht sammeln kann. Mit einem Emoji, das schon da ist, kann man immer reagieren.',
+        'custom_emoji_max_count_help' => 'Ein niedrigerer Wert löscht keine, es lassen sich dann nur keine neuen hinzufügen.',
         'require_admin_two_factor_help' => 'Mitglieder mit Zugang zum Admin-Bereich müssen eine Authenticator-App einrichten, bevor sie ihn öffnen können.',
         'idle_after_minutes_help' => 'Mitglieder ohne Eingabe für diese Zeit erscheinen für andere als abwesend. Gilt ab ihrem nächsten Seitenaufruf.',
         'minutes' => 'Minuten',

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { InfiniteScroll, router, usePage } from '@inertiajs/vue3';
 import { Users } from '@lucide/vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import LiveMessages from '@/components/chat/LiveMessages.vue';
 import MemberList from '@/components/chat/MemberList.vue';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 import {
     Sheet,
     SheetContent,
@@ -15,6 +16,8 @@ import {
 import MessageComposer from '@/components/chat/MessageComposer.vue';
 import TypingIndicator from '@/components/chat/TypingIndicator.vue';
 import MessageItem from '@/components/chat/MessageItem.vue';
+import { useFileDrop } from '@/composables/useFileDrop';
+import { useNewestInView } from '@/composables/useNewestInView';
 import { useTranslations } from '@/composables/useTranslations';
 import type { ConversationRef } from '@/lib/conversation';
 import { conversationKey } from '@/lib/conversation';
@@ -23,6 +26,7 @@ import {
     replaceMessage,
     setReactions,
 } from '@/lib/messageUpdates';
+import { scrollToMessage } from '@/lib/scrollToMessage';
 import type {
     AttachmentRules,
     ListedMember,
@@ -31,9 +35,9 @@ import type {
 } from '@/types';
 
 /**
- * The body of a Channel or Direct Conversation page: history with older pages
- * loaded on scroll, live updates, the typing line, the composer and the member
- * list. The page puts its own title and actions into the header slot.
+ * A Channel or Direct Conversation page: its bar, which stays in view, history
+ * with older pages loaded on scroll, live updates, the typing line, the composer
+ * and the member list. The page puts its own title and actions into the bar's slots.
  */
 const props = defineProps<{
     conversation: ConversationRef;
@@ -159,17 +163,24 @@ const history = computed(() => {
         .reverse();
 });
 
+const composer = useTemplateRef('composer');
+const acceptsFiles = computed(() => props.canPost && props.canAttach);
+const { dragging } = useFileDrop({
+    accepts: () => acceptsFiles.value,
+    onFiles: (files) => composer.value?.attach(files),
+});
+
+const { showNewest } = useNewestInView(!props.focusId);
+
 /**
  * Where a conversation opens: at the newest Message, or at the one a search
  * result points to.
  */
 function showStart(): void {
     if (props.focusId) {
-        document
-            .getElementById(`message-${props.focusId}`)
-            ?.scrollIntoView({ block: 'center' });
+        scrollToMessage(props.focusId);
     } else {
-        window.scrollTo({ top: document.documentElement.scrollHeight });
+        showNewest();
     }
 }
 
@@ -194,21 +205,21 @@ onMounted(() => {
     target?.classList.add('bg-primary/10');
     window.setTimeout(() => target?.classList.remove('bg-primary/10'), 2500);
 });
-
-async function scrollToNewest(): Promise<void> {
-    await nextTick();
-    window.scrollTo({ top: document.documentElement.scrollHeight });
-}
 </script>
 
 <template>
     <div class="flex flex-1">
-        <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex items-center gap-2 border-b px-4 py-3 text-sm">
+        <div class="relative flex min-w-0 flex-1 flex-col">
+            <header
+                class="top-bar box-content flex h-12 items-center gap-2 border-b px-4 text-sm max-md:gap-0 max-md:px-2"
+            >
+                <SidebarTrigger
+                    class="-ml-1 max-md:mr-1 max-md:ml-0 max-md:size-10"
+                />
                 <slot name="header" />
                 <button
                     type="button"
-                    class="ml-auto hidden text-muted-foreground hover:text-foreground lg:block"
+                    class="ml-auto bar-button max-lg:hidden"
                     :class="{ 'text-foreground': showMembers }"
                     :title="
                         showMembers
@@ -226,7 +237,7 @@ async function scrollToNewest(): Promise<void> {
                     <SheetTrigger as-child>
                         <button
                             type="button"
-                            class="-m-2 ml-auto p-2 text-muted-foreground hover:text-foreground lg:hidden"
+                            class="ml-auto bar-button lg:hidden"
                             :title="t('chat.show_members')"
                         >
                             <Users class="size-4" />
@@ -326,13 +337,14 @@ async function scrollToNewest(): Promise<void> {
                 <TypingIndicator :key="key" :conversation="conversation" />
                 <MessageComposer
                     v-if="canPost"
+                    ref="composer"
                     :key="key"
                     :conversation="conversation"
                     :placeholder="placeholder"
                     :reply-to="replyTo"
                     :can-attach="canAttach"
                     :attachment-rules="attachmentRules"
-                    @posted="scrollToNewest"
+                    @posted="showNewest"
                     @cancel-reply="replyTo = null"
                 />
                 <p
@@ -341,6 +353,32 @@ async function scrollToNewest(): Promise<void> {
                 >
                     {{ composerNotice }}
                 </p>
+            </div>
+
+            <!-- Over the Messages and the composer, as far as they are in view. -->
+            <div
+                v-if="dragging"
+                class="pointer-events-none absolute inset-x-0 top-12 bottom-0"
+                data-test="file-drop"
+            >
+                <div
+                    class="sticky top-12 flex h-[calc(100svh-3rem)] max-h-full items-center justify-center bg-background/80 p-4"
+                >
+                    <p
+                        class="rounded-lg border-2 border-dashed bg-background px-6 py-4 text-center text-sm font-medium"
+                        :class="
+                            acceptsFiles
+                                ? 'border-primary'
+                                : 'text-muted-foreground'
+                        "
+                    >
+                        {{
+                            acceptsFiles
+                                ? t('chat.drop_files')
+                                : t('chat.cannot_attach')
+                        }}
+                    </p>
+                </div>
             </div>
         </div>
         <MemberList
