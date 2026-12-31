@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { echo } from '@laravel/echo-vue';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { usePresence } from '@/composables/usePresence';
+import { addEmojis } from '@/lib/customEmojis';
 import { ensureEcho } from '@/lib/echo';
+import type { CustomEmoji } from '@/types';
 
 /**
  * Joins the Instance-wide presence channel and tells the others when this
- * Member goes idle or comes back. Mounted once, in the app layout.
+ * Member goes idle or comes back. Also applies changes of the Custom Emojis. Mounted once, in the app layout.
  */
 
 type PresenceMember = { id: number };
@@ -88,6 +90,21 @@ onMounted(() => {
             state.online.delete(member.id);
             state.idle.delete(member.id);
         })
+        // The same channel reaches every open tab, so changes of the Custom Emojis come here.
+        .listen('.emojis.added', ({ emojis }: { emojis: CustomEmoji[] }) =>
+            router.replaceProp(
+                'customEmojis',
+                (current: CustomEmoji[] | null) =>
+                    addEmojis(current ?? [], emojis),
+            ),
+        )
+        .listen('.emojis.deleted', ({ name }: { name: string }) =>
+            router.replaceProp(
+                'customEmojis',
+                (current: CustomEmoji[] | null) =>
+                    (current ?? []).filter((emoji) => emoji.name !== name),
+            ),
+        )
         // Reverb adds the sender's authenticated user id to client events on
         // presence channels, so a client can only change its own status.
         .listenForWhisper(

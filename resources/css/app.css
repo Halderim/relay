@@ -233,6 +233,16 @@
         @apply visible;
     }
 
+    /* As high as a line of text, and known before the image loads. */
+    .custom-emoji {
+        @apply inline-block h-[22px] w-auto max-w-32 object-contain align-middle;
+    }
+
+    /* The only thing in its Message. */
+    .custom-emoji.custom-emoji-large {
+        @apply h-8 max-w-48;
+    }
+
     .message-body .mention {
         @apply rounded bg-primary/10 px-0.5 font-medium text-primary;
     }

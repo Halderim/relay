@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { useHttp, usePage } from '@inertiajs/vue3';
-import { CornerUpLeft, Pencil, Trash2 } from '@lucide/vue';
+import { CornerUpLeft, Pencil, Smile, Trash2 } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import AttachmentList from '@/components/chat/AttachmentList.vue';
+import EmojiPicker from '@/components/chat/EmojiPicker.vue';
+import EmojiSuggestions from '@/components/chat/EmojiSuggestions.vue';
+import EmojiText from '@/components/chat/EmojiText.vue';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import MessageBody from '@/components/chat/MessageBody.vue';
 import ReactionBar from '@/components/chat/ReactionBar.vue';
 import { useBlocked } from '@/composables/useBlocked';
+import { useEmojiInput } from '@/composables/useEmojiInput';
 import { useTranslations } from '@/composables/useTranslations';
 import { conversationRoutes } from '@/lib/conversation';
 import { scrollToMessage } from '@/lib/scrollToMessage';
@@ -69,6 +73,8 @@ const time = computed(() =>
 
 const editing = ref(false);
 const editor = ref<HTMLTextAreaElement | null>(null);
+const emojiInput = useEmojiInput(editor);
+const { suggestions, active: activeSuggestion } = emojiInput;
 const edit = useHttp<{ body: string }, { message: Message }>(
     'patch',
     () => routes.value.updateMessage(props.message.id).url,
@@ -107,6 +113,10 @@ async function save(): Promise<void> {
 }
 
 function onEditKeydown(event: KeyboardEvent): void {
+    if (emojiInput.onKeydown(event)) {
+        return;
+    }
+
     if (event.key === 'Escape') {
         editing.value = false;
     } else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -221,9 +231,14 @@ const actionClass =
                     message.reply_to.author?.display_name ??
                     t('chat.deleted_member')
                 }}</span>
-                <span class="truncate">{{
-                    message.reply_to.excerpt || t('chat.attachments_only')
-                }}</span>
+                <span class="truncate"
+                    ><EmojiText
+                        v-if="message.reply_to.excerpt"
+                        :text="message.reply_to.excerpt"
+                    /><template v-else>{{
+                        t('chat.attachments_only')
+                    }}</template></span
+                >
             </template>
         </button>
         <p
@@ -268,14 +283,55 @@ const actionClass =
                     <label :for="`edit-${message.id}`" class="sr-only">{{
                         t('chat.edit')
                     }}</label>
-                    <textarea
-                        :id="`edit-${message.id}`"
-                        ref="editor"
-                        v-model="edit.body"
-                        maxlength="4000"
-                        class="field-sizing-content max-h-64 w-full resize-none rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/50"
-                        @keydown="onEditKeydown"
-                    />
+                    <EmojiSuggestions
+                        :id="`edit-emojis-${message.id}`"
+                        :suggestions="suggestions"
+                        :active="activeSuggestion"
+                        @choose="emojiInput.choose"
+                    >
+                        <div class="relative">
+                            <textarea
+                                :id="`edit-${message.id}`"
+                                ref="editor"
+                                v-model="edit.body"
+                                maxlength="4000"
+                                class="block field-sizing-content max-h-64 w-full resize-none rounded-md border bg-background py-2 pr-11 pl-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"
+                                :aria-controls="
+                                    suggestions.length > 0
+                                        ? `edit-emojis-${message.id}`
+                                        : undefined
+                                "
+                                :aria-activedescendant="
+                                    suggestions.length > 0
+                                        ? `edit-emojis-${message.id}-${activeSuggestion}`
+                                        : undefined
+                                "
+                                @keydown="onEditKeydown"
+                            />
+                            <EmojiPicker
+                                align="end"
+                                @pick="emojiInput.insert"
+                                @close-focus="
+                                    (event) => {
+                                        event.preventDefault();
+                                        editor?.focus();
+                                    }
+                                "
+                            >
+                                <button
+                                    type="button"
+                                    class="absolute right-1.5 bottom-1.5"
+                                    :class="actionClass"
+                                    :title="t('chat.insert_emoji')"
+                                >
+                                    <Smile class="size-4" />
+                                    <span class="sr-only">{{
+                                        t('chat.insert_emoji')
+                                    }}</span>
+                                </button>
+                            </EmojiPicker>
+                        </div>
+                    </EmojiSuggestions>
                     <p
                         v-if="edit.errors.body"
                         class="text-sm text-red-600 dark:text-red-500"

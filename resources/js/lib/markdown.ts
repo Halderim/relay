@@ -2,12 +2,14 @@ import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import MarkdownIt from 'markdown-it';
 import type { StateInline } from 'markdown-it';
+import type { EmojiMap } from '@/lib/customEmojis';
 
 /**
  * Renders Message bodies, which are stored as raw text, as the restricted
  * Markdown subset of the spec: bold, italic, strikethrough, inline code, fenced
- * code with highlighting, links, block quotes and ||spoilers||. Raw HTML,
- * images, headings and every other Markdown construct stay plain text, and the
+ * code with highlighting, links, block quotes and ||spoilers||, plus the
+ * Instance's Custom Emojis as :name:. Raw HTML, images from anywhere else,
+ * headings and every other Markdown construct stay plain text, and the
  * output is sanitised again by DOMPurify as a second line of defence.
  */
 
@@ -177,9 +179,63 @@ function mention(state: StateInline, silent: boolean): boolean {
     return true;
 }
 
+const COLON = 0x3a;
+const EMOJI = /^:([a-z0-9_]{2,32}):/;
+const EMOJI_ONLY = /^\s*:[a-z0-9_]{2,32}:\s*$/;
+
+/**
+ * :name: of an existing Custom Emoji; any other stays text. A URL is never
+ * reached: the linkify and link rules have taken it as a whole.
+ */
+function customEmoji(state: StateInline, silent: boolean): boolean {
+    const start = state.pos;
+
+    if (state.src.charCodeAt(start) !== COLON) {
+        return false;
+    }
+
+    const match = EMOJI.exec(state.src.slice(start, start + 34));
+
+    if (
+        !match ||
+        start + match[0].length > state.posMax ||
+        !(state.env as RenderEnv).emojis?.has(match[1])
+    ) {
+        return false;
+    }
+
+    if (!silent) {
+        state.push('custom_emoji', 'img', 0).content = match[1];
+    }
+
+    state.pos = start + match[0].length;
+
+    return true;
+}
+
 md.inline.ruler.at('text', text);
 md.inline.ruler.before('text', 'spoiler', spoiler);
 md.inline.ruler.before('text', 'mention', mention);
+md.inline.ruler.before('text', 'custom_emoji', customEmoji);
+
+// The same markup as CustomEmojiImage.vue.
+md.renderer.rules.custom_emoji = (tokens, index, _options, env) => {
+    const emoji = (env as RenderEnv).emojis?.get(tokens[index].content);
+
+    if (!emoji) {
+        return '';
+    }
+
+    const escape = md.utils.escapeHtml;
+    const still =
+        emoji.still_url === emoji.url
+            ? ''
+            : `<source media="(prefers-reduced-motion: reduce)" srcset="${escape(emoji.still_url)}">`;
+
+    const size = (env as RenderEnv).emojiOnly ? ' custom-emoji-large' : '';
+
+    return `<picture>${still}<img class="custom-emoji${size}" src="${escape(emoji.url)}" alt=":${emoji.name}:" title=":${emoji.name}:" width="${emoji.width}" height="${emoji.height}"></picture>`;
+};
 
 md.renderer.rules.mention = (tokens, index, _options, env) => {
     const name = tokens[index].content;
@@ -194,6 +250,10 @@ md.renderer.rules.mention = (tokens, index, _options, env) => {
 type RenderEnv = {
     /** Lowercased names that Mention the reader: their Username, Roles and "everyone". */
     ownMentions?: string[];
+    /** The Instance's Custom Emojis by name. */
+    emojis?: EmojiMap;
+    /** Whether a single Custom Emoji is the whole Message, which shows it larger. */
+    emojiOnly?: boolean;
 };
 
 // Links open in a new tab and pass on neither the opener nor any ranking.
@@ -212,26 +272,63 @@ const SANITIZE_OPTIONS = {
         'br',
         'code',
         'em',
+        'img',
         'p',
+        'picture',
         'pre',
         's',
+        'source',
         'span',
         'strong',
     ],
-    ALLOWED_ATTR: ['class', 'href', 'rel', 'role', 'tabindex', 'target'],
+    ALLOWED_ATTR: [
+        'alt',
+        'class',
+        'height',
+        'href',
+        'media',
+        'rel',
+        'role',
+        'src',
+        'srcset',
+        'tabindex',
+        'target',
+        'title',
+        'width',
+    ],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
 };
 
+/** Where this Instance serves Custom Emojis (routes emojis.show and emojis.still). */
+const EMOJI_URL = /^\/emojis\/\d+\/[0-9a-f]{16}(?:\/still)?$/;
+
+// Whatever the Markdown lets through, an image never comes from another address.
+if (DOMPurify.isSupported) {
+    DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
+        if (
+            ['src', 'srcset'].includes(data.attrName) &&
+            !EMOJI_URL.test(data.attrValue)
+        ) {
+            data.keepAttr = false;
+        }
+    });
+}
+
 /**
  * The sanitised HTML for a Message body. Mentions of any of ownMentions are
- * highlighted as meant for the reader.
+ * highlighted as meant for the reader; names in emojis become images.
  */
 export function renderMessage(
     body: string,
     ownMentions: string[] = [],
+    emojis: EmojiMap = new Map(),
 ): string {
-    const env: RenderEnv = { ownMentions };
+    const env: RenderEnv = {
+        ownMentions,
+        emojis,
+        emojiOnly: EMOJI_ONLY.test(body),
+    };
 
     return DOMPurify.sanitize(md.render(body, env), SANITIZE_OPTIONS);
 }

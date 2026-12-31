@@ -45,6 +45,23 @@ class CustomEmoji extends Model
             : route('emojis.still', ['emoji' => $this->id, 'version' => $this->version()], absolute: false);
     }
 
+    /**
+     * What the client needs to show it, its size included, so that nothing
+     * moves when the image arrives.
+     *
+     * @return array{name: string, url: string, still_url: string, width: int, height: int}
+     */
+    public function forClient(): array
+    {
+        return [
+            'name' => $this->name,
+            'url' => $this->url(),
+            'still_url' => $this->stillUrl(),
+            'width' => $this->width,
+            'height' => $this->height,
+        ];
+    }
+
     public function version(): string
     {
         return substr(hash('sha256', $this->path), 0, 16);

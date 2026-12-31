@@ -2,11 +2,11 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { ref } from 'vue';
+import EmojiText from '@/components/chat/EmojiText.vue';
 import MemberAvatar from '@/components/chat/MemberAvatar.vue';
 import { Input } from '@/components/ui/input';
 import { useTranslations } from '@/composables/useTranslations';
 import type { ConversationRef } from '@/lib/conversation';
-import { highlight } from '@/lib/search';
 import { search } from '@/routes';
 
 type Result = {
@@ -99,20 +99,7 @@ function submit(): void {
                         <p
                             class="mt-0.5 text-sm break-words whitespace-pre-line"
                         >
-                            <template
-                                v-for="(part, index) in highlight(
-                                    result.excerpt,
-                                    query,
-                                )"
-                                :key="index"
-                            >
-                                <mark
-                                    v-if="part.match"
-                                    class="rounded-sm bg-amber-300/60 text-inherit dark:bg-amber-500/40"
-                                    >{{ part.text }}</mark
-                                >
-                                <template v-else>{{ part.text }}</template>
-                            </template>
+                            <EmojiText :text="result.excerpt" :query="query" />
                         </p>
                     </div>
                 </Link>

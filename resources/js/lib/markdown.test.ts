@@ -123,4 +123,100 @@ describe('renderMessage', () => {
         expect(html).toContain('<span class="mention">@ada</span>');
         expect(html).not.toContain('<b>');
     });
+
+    describe('Custom Emojis', () => {
+        const emojis = new Map(
+            [
+                { name: 'party_parrot', still: '/still' },
+                { name: 'wave', still: '' },
+                { name: '30', still: '' },
+            ].map(({ name, still }, id) => {
+                const url = `/emojis/${id}/0123456789abcdef`;
+
+                return [
+                    name,
+                    {
+                        name,
+                        url,
+                        still_url: url + still,
+                        width: 64,
+                        height: 32,
+                    },
+                ];
+            }),
+        );
+        const render = (body: string) => renderMessage(body, [], emojis);
+
+        it('shows the image with its size, name and still', () => {
+            expect(render('hi :party_parrot:!')).toBe(
+                '<p>hi <picture><source media="(prefers-reduced-motion: reduce)" srcset="/emojis/0/0123456789abcdef/still"><img class="custom-emoji" src="/emojis/0/0123456789abcdef" alt=":party_parrot:" title=":party_parrot:" width="64" height="32"></picture>!</p>\n',
+            );
+            expect(render(':wave:')).not.toContain('<source');
+        });
+
+        it('shows one larger only when it is the whole Message', () => {
+            expect(render(' :wave:\n')).toContain('custom-emoji-large');
+
+            for (const body of [
+                'hi :wave:',
+                ':wave: :wave:',
+                ':wave::wave:',
+                '> :wave:',
+            ]) {
+                expect(render(body)).toContain('class="custom-emoji"');
+                expect(render(body)).not.toContain('custom-emoji-large');
+            }
+        });
+
+        it('shows several, also without a space and inside formatting', () => {
+            expect(
+                render(':wave::wave: **:wave:** ||:wave:|| > :wave:').match(
+                    /<img/g,
+                ),
+            ).toHaveLength(5);
+        });
+
+        it.each([
+            ['an unknown name', ':nope:'],
+            ['inline code', '`:wave:`'],
+            ['a code block', '```\n:wave:\n```'],
+            ['an escaped colon', '\\:wave:'],
+            ['a URL', 'https://example.com/:wave:/x'],
+            ['a link target', '[x](https://example.com/:wave:)'],
+        ])('leaves %s alone', (_case, body) => {
+            expect(render(body)).not.toContain('<img');
+        });
+
+        it('keeps the URL whole and still shows one after it', () => {
+            const html = render('https://example.com/:wave:/x :wave:');
+
+            expect(html).toContain('href="https://example.com/:wave:/x"');
+            expect(html.match(/<img/g)).toHaveLength(1);
+        });
+
+        it('keeps Mentions next to it', () => {
+            expect(render(':wave: @ada')).toContain('@ada</span>');
+        });
+
+        it('never shows an image from another address', () => {
+            const html = renderMessage(
+                ':evil:',
+                [],
+                new Map([
+                    [
+                        'evil',
+                        {
+                            name: 'evil',
+                            url: 'https://example.com/x.png',
+                            still_url: '//example.com/y.png',
+                            width: 1,
+                            height: 1,
+                        },
+                    ],
+                ]),
+            );
+
+            expect(html).not.toContain('example.com');
+        });
+    });
 });

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Chat\Unread;
+use App\Emoji\CustomEmojis;
 use App\Models\Category;
 use App\Models\Channel;
 use App\Models\DirectConversation;
@@ -67,6 +68,9 @@ class HandleInertiaRequests extends Middleware
             'presence' => fn () => $request->user() === null ? null : [
                 'idleAfterMinutes' => app(Settings::class)->int(Setting::IdleAfterMinutes),
             ],
+            // Sent again only after a change; open tabs hear of it live (PresenceTracker.vue).
+            'customEmojis' => $request->user() === null ? null : Inertia::once(fn (): array => app(CustomEmojis::class)->forClient())
+                ->as('customEmojis.'.app(CustomEmojis::class)->version()),
             'sidebar' => fn () => $this->sidebar($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

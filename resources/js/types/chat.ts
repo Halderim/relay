@@ -125,3 +125,13 @@ export type ReactionGroup = {
     emoji: string;
     member_ids: number[];
 };
+
+/** An image Members use as :name: in Messages. */
+export type CustomEmoji = {
+    name: string;
+    url: string;
+    /** Without motion; the same as url for one that isn't animated. */
+    still_url: string;
+    width: number;
+    height: number;
+};
