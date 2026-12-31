@@ -3,6 +3,7 @@ import { router, useHttp, usePage } from '@inertiajs/vue3';
 import { echo, useEcho } from '@laravel/echo-vue';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { useBlocked } from '@/composables/useBlocked';
+import { useMessageSound } from '@/composables/useMessageSound';
 import { useTranslations } from '@/composables/useTranslations';
 import { useUnread } from '@/composables/useUnread';
 import {
@@ -18,7 +19,7 @@ import { home } from '@/routes';
 /**
  * Listens on the Member's own broadcast channel: new Messages elsewhere mark
  * Channels and Direct Conversations unread, Mentions and Direct Messages show
- * a browser notification, reading in another tab clears the marker here too,
+ * a browser notification and play a sound, reading in another tab clears the marker here too,
  * being added to a Direct Conversation lists it in the sidebar, and losing view
  * of a conversation stops its live delivery at once. Mounted once, in the app layout.
  */
@@ -26,6 +27,7 @@ const page = usePage();
 const { t } = useTranslations();
 const unread = useUnread();
 const { isBlocked } = useBlocked();
+const sound = useMessageSound();
 
 /** The Conversation on screen, if one is open and the tab is visible. */
 function watched(): ConversationRef | null {
@@ -99,6 +101,14 @@ if (page.props.reverb) {
 
     useEcho<Activity>(channel, '.unread.updated', (activity) => {
         const ref: ConversationRef = { type: activity.type, id: activity.id };
+        // Every Direct Message is meant for its reader, like a Mention,
+        // unless it comes from a Member they Blocked.
+        const meantForReader =
+            ref.type === 'direct' && !isBlocked(activity.author_id);
+
+        if (meantForReader) {
+            sound.announce(activity.message_id, isWatched(ref));
+        }
 
         if (isWatched(ref)) {
             markRead(ref, activity.message_id);
@@ -112,9 +122,7 @@ if (page.props.reverb) {
         });
         unread.add(ref, 'unread');
 
-        // Every Direct Message is meant for its reader, like a Mention,
-        // unless it comes from a Member they Blocked.
-        if (ref.type === 'direct' && !isBlocked(activity.author_id)) {
+        if (meantForReader) {
             const author = activity.author ?? t('chat.deleted_member');
             notify(
                 t('chat.direct_message_from', { author }),
@@ -135,13 +143,17 @@ if (page.props.reverb) {
     >(channel, '.mention.received', (mention) => {
         const ref: ConversationRef = { type: mention.type, id: mention.id };
 
+        // A Direct Message already plays and notifies when it arrives.
+        if (ref.type === 'channel') {
+            sound.announce(mention.message_id, isWatched(ref));
+        }
+
         if (isWatched(ref)) {
             return;
         }
 
         unread.add(ref, 'mentions');
 
-        // A Direct Message already notifies when it arrives.
         if (ref.type === 'channel') {
             notify(
                 t('chat.mentioned_in', { channel: mention.name ?? '' }),
